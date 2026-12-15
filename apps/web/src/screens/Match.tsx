@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { fmtPct, fmtPrice, PERSONAS, type MatchView, type MatchResult, type Side } from "@tug/shared";
-import { MatchSocket } from "../net/api";
+import { MatchSocket, apiUrl } from "../net/api";
 import type { Director, CommentaryLine } from "../game/director";
 import { CgBadge, TokenImg } from "../components/bits";
 import { sfx } from "../game/audio";
@@ -366,7 +366,7 @@ function ResultCard({ m, r, mySide, onHome, onRematch }: { m: MatchView; r: Matc
           </>
         )}
         Result hash {r.resultHash.slice(0, 16)}… ·{" "}
-        <a href={`/api/match/${m.id}/log`} target="_blank" rel="noreferrer">
+        <a href={apiUrl(`/api/match/${m.id}/log`)} target="_blank" rel="noreferrer">
           verify the price log
         </a>
       </div>

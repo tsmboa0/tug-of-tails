@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Logo, CgBadge, TokenImg } from "../components/bits";
-import { api, type RecentResult } from "../net/api";
+import { api, apiUrl, type RecentResult } from "../net/api";
 import { rosterNow } from "../lib/store";
 
 export function Home({ onPlay, onChallenge, onStaked, onHow, stakingEnabled }: { onPlay: () => void; onChallenge: () => void; onStaked: () => void; onHow: () => void; stakingEnabled: boolean }) {
@@ -12,7 +12,7 @@ export function Home({ onPlay, onChallenge, onStaked, onHow, stakingEnabled }: {
     const t = setInterval(load, 15000);
     return () => clearInterval(t);
   }, []);
-  const img = (id: string) => rosterNow().find((t) => t.id === id)?.image ?? `/api/img/${id}`;
+  const img = (id: string) => rosterNow().find((t) => t.id === id)?.image ?? apiUrl(`/api/img/${id}`);
   const sym = (id: string) => rosterNow().find((t) => t.id === id)?.symbol ?? id;
 
   return (

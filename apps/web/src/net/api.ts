@@ -16,6 +16,19 @@ export interface RecentResult {
   mvp: string | null;
 }
 
+/** Separate API host (e.g. frontend on Vercel, game server elsewhere). Empty = same origin. */
+export const API_ORIGIN = ((import.meta.env.VITE_API_URL as string | undefined) ?? "").replace(/\/$/, "");
+export const apiUrl = (p: string) => (p.startsWith("/api/") ? API_ORIGIN + p : p);
+
+function fixTokens<T extends { image: string }>(t: T): T {
+  return t.image.startsWith("/api/") ? { ...t, image: apiUrl(t.image) } : t;
+}
+export function fixMatch(m: MatchView): MatchView {
+  const tokens: MatchView["tokens"] = {};
+  for (const [id, t] of Object.entries(m.tokens)) tokens[id] = fixTokens(t);
+  return { ...m, tokens };
+}
+
 async function j<T>(r: Response): Promise<T> {
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((body as { error?: string }).error ?? `Request failed (${r.status})`);
@@ -23,20 +36,20 @@ async function j<T>(r: Response): Promise<T> {
 }
 
 export const api = {
-  roster: () => fetch("/api/roster").then((r) => j<{ tokens: RosterToken[]; updatedAt: number }>(r)),
-  recent: () => fetch("/api/recent").then((r) => j<{ recent: RecentResult[] }>(r)),
-  health: () => fetch("/api/health").then((r) => j<{ ok: boolean; feed: { connected: boolean; lastWsTickAgoMs: number | null }; escrow: { enabled: boolean; programId?: string; house?: string } }>(r)),
-  match: (id: string) => fetch(`/api/match/${id}`).then((r) => j<{ match: MatchView }>(r)),
+  roster: () => fetch(apiUrl("/api/roster")).then((r) => j<{ tokens: RosterToken[]; updatedAt: number }>(r)).then((r) => ({ ...r, tokens: r.tokens.map(fixTokens) })),
+  recent: () => fetch(apiUrl("/api/recent")).then((r) => j<{ recent: RecentResult[] }>(r)),
+  health: () => fetch(apiUrl("/api/health")).then((r) => j<{ ok: boolean; feed: { connected: boolean; lastWsTickAgoMs: number | null }; escrow: { enabled: boolean; programId?: string; house?: string } }>(r)),
+  match: (id: string) => fetch(apiUrl(`/api/match/${id}`)).then((r) => j<{ match: MatchView }>(r)).then((r) => ({ match: fixMatch(r.match) })),
   create: (body: { mode: "cpu" | "pvp"; team: string[]; name: string; persona?: string | null; wallet?: string | null; stakeLamports?: number }) =>
-    fetch("/api/match", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) =>
-      j<{ match?: MatchView; escrow?: EscrowPrep }>(r),
-    ),
+    fetch(apiUrl("/api/match"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then((r) => j<{ match?: MatchView; escrow?: EscrowPrep }>(r))
+      .then((r) => (r.match ? { ...r, match: fixMatch(r.match) } : r)),
   join: (id: string, body: { team: string[]; name: string; wallet?: string | null }) =>
-    fetch(`/api/match/${id}/join`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) =>
-      j<{ match?: MatchView; escrow?: EscrowPrep }>(r),
-    ),
+    fetch(apiUrl(`/api/match/${id}/join`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then((r) => j<{ match?: MatchView; escrow?: EscrowPrep }>(r))
+      .then((r) => (r.match ? { ...r, match: fixMatch(r.match) } : r)),
   post: <T,>(path: string, body: unknown) =>
-    fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => j<T>(r)),
+    fetch(apiUrl(path), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => j<T>(r)),
 };
 
 export interface EscrowPrep {
@@ -63,7 +76,7 @@ export class MatchSocket {
 
   private open() {
     const proto = location.protocol === "https:" ? "wss" : "ws";
-    const ws = new WebSocket(`${proto}://${location.host}/ws`);
+    const ws = new WebSocket(API_ORIGIN ? `${API_ORIGIN.replace(/^http/, "ws")}/ws` : `${proto}://${location.host}/ws`);
     this.ws = ws;
     ws.onopen = () => {
       this.retry = 500;
@@ -78,7 +91,10 @@ export class MatchSocket {
         return;
       }
       if (msg.type === "hello") this.offset = msg.now - Date.now();
-      if (msg.type === "state") this.offset = msg.match.serverNow - Date.now();
+      if (msg.type === "state") {
+        this.offset = msg.match.serverNow - Date.now();
+        msg = { ...msg, match: fixMatch(msg.match) };
+      }
       this.on(msg);
     };
     ws.onclose = () => {

@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { cors } from "hono/cors";
 import { WebSocketServer, type WebSocket } from "ws";
 import fs from "node:fs";
 import path from "node:path";
@@ -54,6 +55,8 @@ const ipOf = (c: { req: { header: (k: string) => string | undefined } }) =>
 
 // ---------------------------------------------------------------- http
 const app = new Hono();
+// the web app may be hosted elsewhere (e.g. Vercel); the API is public and cookie-free
+app.use("/api/*", cors({ origin: "*", allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["content-type"] }));
 
 app.get("/api/health", (c) =>
   c.json({ ok: true, now: Date.now(), feed: feed.status(), roster: getRoster().tokens.length, matches: engine.matches.size, escrow: escrow.status() }),
