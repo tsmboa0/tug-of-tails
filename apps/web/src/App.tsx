@@ -108,7 +108,9 @@ function Game() {
   // frame the arena for the screen shape
   useEffect(() => {
     const eng = director.engine;
-    eng.setViewport(lay.w, lay.h, drafting ? 0.27 : 0.8);
+    // short phones: stand the geckos lower, so the home buttons don't cover them
+    const short = lay.mode === "portrait" && lay.h < 760;
+    eng.setViewport(lay.w, lay.h, drafting ? 0.27 : short ? 0.92 : 0.8);
     eng.setPhone(lay.mode !== "desktop");
     if (!drafting) return eng.setCameraHint(null);
     if (lay.mode === "portrait") return eng.setCameraHint({ focus: -480, zoom: 1 });

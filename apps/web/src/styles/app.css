@@ -1413,6 +1413,12 @@ a {
   .waiting {
     padding: 18px 16px;
   }
+  .logo {
+    --logo-size: clamp(56px, 10vh, 100px) !important;
+  }
+  .logo .w {
+    -webkit-text-stroke-width: calc(var(--logo-size) * 0.12);
+  }
   .home {
     padding-top: 26px;
   }
