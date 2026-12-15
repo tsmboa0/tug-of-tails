@@ -25,7 +25,7 @@ export interface GeckoSpec {
 
 export type ArenaPhase = "idle" | "ready" | "live" | "finish";
 export interface EngineEvent {
-  kind: "heave" | "slip" | "splash" | "whistle" | "snap" | "thud" | "cheer" | "dive";
+  kind: "heave" | "slip" | "splash" | "whistle" | "snap" | "thud" | "cheer" | "dive" | "celebrate";
   side?: -1 | 1;
   strength?: number;
 }
@@ -42,6 +42,10 @@ interface Slot {
   diveTarget: number;
   sink: number;
 }
+
+const PARTY = ["#19c3b1", "#ffc93c", "#ff6a4d", "#fff4de", "#7a86f5"];
+/** Confetti runs until this point of the finish, a little past when the results appear. */
+const PARTY_SECONDS = 9;
 
 const TEAM = {
   L: { color: "#19c3b1", dark: "#0b7f73" },
@@ -77,6 +81,15 @@ export class ArenaEngine {
   reducedMotion = false;
   showLabels = true;
   private hint: { focus: number; zoom: number } | null = null;
+  private labelScale = 1;
+
+  /** Phones: larger name tags and a lighter scene (fewer spectators, no blended light beams). */
+  setPhone(v: boolean) {
+    this.labelScale = v ? 1.6 : 1;
+    for (const s of this.slots) s.gk.setLabelScale(this.labelScale);
+    this.env.setLite(v);
+    this.fx.scale = this.reducedMotion ? 0.5 : v ? 0.7 : 1;
+  }
 
   /** Frame a part of the arena (e.g. your bench while drafting). null = automatic. */
   setCameraHint(h: { focus: number; zoom: number } | null) {
@@ -155,6 +168,7 @@ export class ArenaEngine {
         defs: this.defs,
         seed: (i + 1) * 7919 + (side < 0 ? 13 : 101),
       });
+      gk.setLabelScale(this.labelScale);
       gk.place(this.baseX(side, i) + this.shift);
       return { gk, side, index: i, z: 0, emotion: "idle" as Emotion, flashEmo: null, flashT: 0, dive: 0, diveTarget: 0, sink: 0 } satisfies Slot;
     };
@@ -372,9 +386,10 @@ export class ArenaEngine {
 
     // --- camera
     const live = this.phase === "live";
-    const focusTarget = this.fin && this.fin.w !== 0 ? PIT_X - 960 + -this.fin.w * 60 + this.shift * 0.3 : this.hint && !this.fin ? this.hint.focus : this.shift * 0.42;
+    const party = !!this.fin && this.fin.w !== 0 && this.fin.stage === 2;
+    const focusTarget = party ? this.fin!.w * 190 : this.fin && this.fin.w !== 0 ? PIT_X - 960 + -this.fin.w * 60 + this.shift * 0.3 : this.hint && !this.fin ? this.hint.focus : this.shift * 0.42;
     this.cam.focus = damp(this.cam.focus, focusTarget, this.fin ? 2.4 : 3, realDt);
-    const zoomTarget = this.fin ? (this.fin.w !== 0 && this.fin.t < 3.2 ? 1.17 : 1.04) : this.hint ? this.hint.zoom : live ? 1 + this.intensity * 0.1 : this.phase === "ready" ? 1.03 : 1;
+    const zoomTarget = this.fin ? (this.fin.w !== 0 && !party ? 1.17 : 1.05) : this.hint ? this.hint.zoom : live ? 1 + this.intensity * 0.1 : this.phase === "ready" ? 1.03 : 1;
     this.cam.zoom = damp(this.cam.zoom, zoomTarget * this.cam.baseZoom, 2.2, realDt);
     this.cam.trauma = Math.max(0, this.cam.trauma - realDt * 1.6);
     const sh = this.cam.trauma * this.cam.trauma * 22;
@@ -383,7 +398,7 @@ export class ArenaEngine {
     this.applyCamera();
 
     // --- overlay
-    const lbTarget = this.fin && this.fin.t < 2.4 && !this.reducedMotion ? 1 : 0;
+    const lbTarget = this.fin && this.fin.stage < (this.fin.w === 0 ? 1 : 2) && !this.reducedMotion ? 1 : 0;
     this.letterbox = damp(this.letterbox, lbTarget, 5, realDt);
     set(this.env.letterTop, { height: f1(this.letterbox * 86) });
     set(this.env.letterBot, { y: f1(1081 - this.letterbox * 86), height: f1(this.letterbox * 86) });
@@ -431,6 +446,7 @@ export class ArenaEngine {
         this.targetTimeScale = 1;
         for (const s of this.slots) this.fx.dust(s.gk.x, GROUND, 1, s.side);
         this.emit({ kind: "thud" });
+        this.emit({ kind: "celebrate" });
       }
       return;
     }
@@ -473,14 +489,17 @@ export class ArenaEngine {
         if (s.side === w) {
           s.gk.setMode("celebrate");
           s.gk.grip = false;
-          this.fx.confetti(s.gk.x, s.gk.y - 120, 14, ["#19c3b1", "#ffc93c", "#ff6a4d", "#fff4de", "#7a86f5"]);
+          this.fx.confetti(s.gk.x, s.gk.y - 120, 16, PARTY);
         }
       }
       this.emit({ kind: "cheer", side: w });
+      this.emit({ kind: "celebrate", side: w });
     }
-    if (F.stage === 2 && F.t < 4 && Math.random() < dt * 3) {
-      const s = this.slots.filter((q) => q.side === w)[Math.floor(Math.random() * 5)];
-      if (s) this.fx.confetti(s.gk.x, s.gk.y - 140, 6, ["#19c3b1", "#ffc93c", "#ff6a4d", "#fff4de"]);
+    // keep the confetti coming for the whole celebration
+    if (F.stage === 2 && F.t < PARTY_SECONDS && Math.random() < dt * 3.4) {
+      const winners = this.slots.filter((q) => q.side === w);
+      const s = winners[Math.floor(Math.random() * winners.length)];
+      if (s) this.fx.confetti(s.gk.x + (Math.random() - 0.5) * 120, s.gk.y - 150, 9, PARTY);
     }
   }
 

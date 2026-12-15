@@ -24,7 +24,27 @@
   --display: "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif;
   --ui: "Nunito", ui-rounded, system-ui, sans-serif;
   --r: 22px;
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
   color-scheme: light;
+}
+
+/* "Rotate it for me": the phone stays upright, so the page turns sideways instead */
+[data-forced="1"] {
+  --safe-l: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-bottom, 0px);
+}
+[data-forced="1"] #root {
+  position: fixed;
+  top: 0;
+  left: 100%;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  height: 100dvw;
+  transform: rotate(90deg);
+  transform-origin: 0 0;
+  overflow: hidden;
 }
 
 * {
@@ -99,6 +119,12 @@ a {
   opacity: 0.06;
   mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.9'/></svg>");
+}
+
+@media (pointer: coarse) {
+  .grain {
+    display: none;
+  }
 }
 
 /* ---------------------------------------------------------- type */
@@ -1111,6 +1137,159 @@ a {
   word-break: break-all;
 }
 
+/* ---------------------------------------------------------- wallet */
+.wallet-wrap {
+  position: relative;
+}
+.wallet-btn {
+  min-height: 44px;
+}
+.corner.topright {
+  top: 16px;
+  right: calc(18px + var(--safe-r));
+  bottom: auto;
+  z-index: 5;
+}
+.head-right {
+  margin-left: auto;
+}
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+}
+.wallet-menu {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 30;
+  width: 236px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.wm-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+}
+.wm-balance {
+  font-family: var(--display);
+  font-size: 30px;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+.wallet-modal {
+  width: min(420px, 94%);
+  text-align: center;
+}
+.modal.wallet-modal h2 {
+  font-size: 34px;
+}
+.wallet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 18px 0 16px;
+}
+.wallet-list img {
+  border-radius: 8px;
+}
+.modal p.fine {
+  font-size: 13px;
+  margin: 10px 0 16px;
+}
+.stake-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stake-note {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+
+/* ---------------------------------------------------------- phones: turn sideways */
+.rotate-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 26px;
+  text-align: center;
+  background: linear-gradient(180deg, #8f97f7, #f7b0a6 56%, #ffe0a6);
+}
+.rot-art svg {
+  display: block;
+  width: 230px;
+  overflow: visible;
+}
+.rot-phone {
+  transform-origin: 0 0;
+  animation: turn-phone 3s cubic-bezier(0.6, 0, 0.25, 1) infinite;
+}
+@keyframes turn-phone {
+  0%,
+  16% {
+    transform: rotate(0);
+  }
+  46%,
+  90% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+.rotate-gate h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.rotate-gate p {
+  margin: 0;
+  max-width: 310px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.rotate-gate .rot-hint {
+  font-size: 14px;
+}
+.turn-hint {
+  margin: 14px auto 0;
+  padding: 9px 14px;
+  max-width: 340px;
+  border-radius: 14px;
+  background: #fff0bf;
+  font-size: 14px;
+}
+
+/* ---------------------------------------------------------- celebration */
+.skip-party {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 20px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.skip-party .chip {
+  font-size: 15px;
+  padding: 8px 18px;
+}
+
 /* ---------------------------------------------------------- modal, toast */
 .modal-bg {
   position: absolute;
@@ -1188,14 +1367,21 @@ a {
   font-weight: 900;
   z-index: 20;
 }
-.waiting {
+/* the waiting card sits beside your team on wide screens */
+.waiting-wrap {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(560px, 92vw);
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 7%;
+  pointer-events: none;
+}
+.waiting {
+  width: min(560px, 100%);
   padding: 24px;
   text-align: center;
+  pointer-events: auto;
 }
 .waiting h2 {
   margin: 0;
@@ -1217,7 +1403,16 @@ a {
   background: #fff;
 }
 
-@media (max-width: 900px) {
+/* phones held upright (and narrow windows) */
+[data-layout="portrait"] {
+  .waiting-wrap {
+    justify-content: center;
+    align-items: flex-start;
+    padding: 18vh 12px 0;
+  }
+  .waiting {
+    padding: 18px 16px;
+  }
   .home {
     padding-top: 26px;
   }
@@ -1246,9 +1441,10 @@ a {
     left: auto;
     right: 12px;
   }
-  .iconbtn {
-    width: 40px;
-    height: 40px;
+  .wallet-menu {
+    right: auto;
+    left: 50%;
+    margin-left: -118px;
   }
   .draft {
     top: auto;
@@ -1434,6 +1630,405 @@ a {
   }
   .steps {
     grid-template-columns: 1fr;
+  }
+}
+
+/* phones held sideways: one compact row of HUD, everything else is arena */
+[data-layout="land"] {
+  .logo {
+    --logo-size: 46px !important;
+    .w {
+      -webkit-text-stroke-width: 7px;
+    }
+    .of {
+      width: 30px;
+      height: 30px;
+      margin: -6px 0;
+      border-width: 3px;
+      font-size: 15px;
+    }
+    .of::before,
+    .of::after {
+      width: 46px;
+      height: 6px;
+      border-width: 2px;
+      margin: 0 -2px;
+    }
+  }
+  .home {
+    padding-top: 10px;
+  }
+  .home .tagline {
+    margin-top: 10px;
+    font-size: 17px;
+    -webkit-text-stroke-width: 4.5px;
+  }
+  .home .cta {
+    margin-top: 10px;
+    gap: 10px;
+  }
+  .home .btn {
+    font-size: 18px;
+    padding: 8px 18px 10px;
+    border-radius: 15px;
+  }
+  .home .btn.big {
+    font-size: 23px;
+    padding: 8px 30px 11px;
+  }
+  .home .sub-cta {
+    margin-top: 12px;
+  }
+  .home .sub-cta .btn {
+    font-size: 15px;
+    padding: 6px 13px 8px;
+  }
+  .ticker {
+    display: none;
+  }
+  .corner {
+    right: calc(10px + var(--safe-r));
+    bottom: 10px;
+  }
+  .corner.left {
+    right: auto;
+    left: calc(10px + var(--safe-l));
+  }
+  .corner.topright {
+    top: 10px;
+    bottom: auto;
+    right: calc(10px + var(--safe-r));
+  }
+  .wallet-menu {
+    width: 220px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .wm-balance {
+    font-size: 24px;
+  }
+  .cg-badge {
+    font-size: 11px;
+    padding: 5px 10px;
+  }
+
+  .draft {
+    top: 6px;
+    bottom: 6px;
+    right: calc(6px + var(--safe-r));
+    width: 56%;
+    border-radius: 18px;
+  }
+  .draft-head {
+    padding: 6px 12px;
+  }
+  .draft-head h2 {
+    font-size: 20px;
+  }
+  .draft-head p {
+    display: none;
+  }
+  .draft-tools {
+    margin-top: 5px;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  .draft .iconbtn {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+  .tab {
+    padding: 4px 9px;
+    font-size: 12px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+  .search {
+    min-width: 60px;
+    padding: 4px 10px;
+    font-size: 16px;
+  }
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+    gap: 9px;
+    padding: 9px 12px 12px;
+  }
+  .card {
+    padding: 7px 9px 6px;
+    border-radius: 14px;
+  }
+  .card img.logo-img {
+    width: 26px;
+    height: 26px;
+  }
+  .card .sym {
+    font-size: 16px;
+  }
+  .card .price {
+    margin-top: 5px;
+    font-size: 12.5px;
+  }
+  .card .ch {
+    font-size: 11px;
+  }
+  .card .spark {
+    height: 20px;
+  }
+  .card .tagline-s {
+    display: none;
+  }
+  .draft-foot {
+    padding: 6px 12px 8px;
+    gap: 6px;
+  }
+  .foot-row {
+    flex-wrap: nowrap;
+  }
+  .foot-row label {
+    font-size: 0;
+    gap: 0;
+  }
+  .name-input {
+    width: 124px;
+    padding: 4px 9px;
+    font-size: 16px;
+  }
+  .bench {
+    gap: 4px;
+  }
+  .bench .slot {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+  }
+  .draft .btn.small {
+    font-size: 13.5px;
+    padding: 4px 10px 6px;
+    min-height: 0;
+  }
+  .draft-foot .btn:not(.small) {
+    font-size: 18px;
+    padding: 6px 16px 8px;
+    border-radius: 14px;
+  }
+  .stake-row {
+    font-size: 12px;
+    flex-wrap: nowrap;
+  }
+  .stake-note {
+    font-size: 11.5px;
+  }
+
+  .hud-top {
+    top: 6px;
+    left: calc(8px + var(--safe-l));
+    right: calc(8px + var(--safe-r));
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .team-card {
+    padding: 4px 9px 7px;
+    border-width: 2.5px;
+    border-radius: 14px;
+    box-shadow: 0 4px 0 var(--ink);
+    max-width: 330px;
+  }
+  .team-card .tname {
+    font-size: 15px;
+    gap: 5px;
+  }
+  .team-card .pull {
+    font-size: 20px;
+  }
+  .team-dot {
+    width: 11px;
+    height: 11px;
+    border-width: 2px;
+  }
+  .mini-row {
+    gap: 2px;
+    margin-top: 4px;
+  }
+  /* the name tags over the geckos carry the tickers, so one row of logo + move is enough here */
+  .mini {
+    gap: 2px;
+    padding: 1px 3px 1px 1px;
+    border-width: 1.5px;
+    font-size: 10px;
+    letter-spacing: -0.2px;
+  }
+  .mini > span:first-of-type {
+    display: none;
+  }
+  .mini img {
+    width: 14px;
+    height: 14px;
+  }
+  .clock {
+    gap: 6px;
+  }
+  .clock .time {
+    min-width: 88px;
+    padding: 2px 12px 4px;
+    border-width: 3px;
+    border-radius: 15px;
+    font-size: 29px;
+    box-shadow: 0 4px 0 var(--ink);
+  }
+  .tugmeter {
+    width: 176px;
+    height: 18px;
+    border-width: 2.5px;
+  }
+  .tugmeter .knot {
+    width: 17px;
+    height: 17px;
+    margin: -8.5px 0 0 -8.5px;
+    border-width: 2.5px;
+  }
+  .commentary {
+    bottom: 10px;
+  }
+  .say {
+    max-width: 400px;
+    padding: 5px 15px 7px;
+    border-radius: 14px;
+    border-width: 2.5px;
+    font-size: 17px;
+    box-shadow: 0 4px 0 var(--ink);
+  }
+  .skip-party {
+    padding-top: 10px;
+  }
+
+  .vs-wrap {
+    width: 94%;
+    gap: 12px;
+  }
+  .vs-team {
+    padding: 10px 14px;
+    border-radius: 18px;
+  }
+  .vs-team .vname {
+    font-size: 24px;
+  }
+  .vs-team .taunt {
+    font-size: 13px;
+  }
+  .vs-logos {
+    gap: 5px;
+    margin-top: 8px;
+  }
+  .vs-logos img {
+    width: 34px;
+    height: 34px;
+    border-width: 2.5px;
+  }
+  .vs-mark {
+    font-size: 62px;
+    -webkit-text-stroke-width: 9px;
+  }
+  .count {
+    font-size: 150px;
+    -webkit-text-stroke-width: 12px;
+  }
+  .count.pull,
+  .banner-ko {
+    font-size: 110px;
+    -webkit-text-stroke-width: 12px;
+  }
+
+  .result {
+    width: min(720px, 94%);
+    max-height: 96%;
+    padding: 10px 16px 12px;
+    border-radius: 20px;
+  }
+  .result h1 {
+    font-size: 36px;
+    -webkit-text-stroke-width: 7px;
+    text-shadow: 0 4px 0 var(--ink);
+  }
+  .result .sub {
+    margin-top: 5px;
+    font-size: 13px;
+  }
+  .breakdown {
+    margin-top: 8px;
+    gap: 8px;
+  }
+  .bd-col {
+    border-width: 2.5px;
+    border-radius: 13px;
+  }
+  .bd-col h3 {
+    font-size: 15px;
+    padding: 3px 10px 4px;
+  }
+  .bd-row {
+    grid-template-columns: 18px 1fr auto auto;
+    gap: 6px;
+    padding: 3px 9px;
+    font-size: 12px;
+  }
+  .bd-row img {
+    width: 18px;
+    height: 18px;
+  }
+  .bd-row .px {
+    display: none;
+  }
+  .bd-row .pz {
+    min-width: 36px;
+    font-size: 14px;
+  }
+  .result .actions {
+    margin-top: 10px;
+    gap: 9px;
+  }
+  .result .btn {
+    font-size: 16px;
+    padding: 6px 16px 8px;
+    border-radius: 13px;
+  }
+  .result .proof {
+    margin-top: 9px;
+    font-size: 11px;
+  }
+
+  .modal {
+    max-height: 92%;
+    padding: 14px 18px;
+  }
+  .modal h2,
+  .modal.wallet-modal h2 {
+    font-size: 26px;
+  }
+  .wallet-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin: 10px 0;
+  }
+  .wallet-list .btn {
+    font-size: 17px;
+    padding: 7px 16px 9px;
+  }
+  .modal p.fine {
+    margin: 6px 0 10px;
+  }
+  .waiting {
+    padding: 14px 18px;
+    max-height: 94%;
+    overflow: auto;
+  }
+  .waiting h2 {
+    font-size: 26px;
+  }
+  .linkbox {
+    margin: 10px 0;
   }
 }
 

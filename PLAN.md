@@ -76,15 +76,15 @@ Raw percentages would be unfair: memecoins move far more than SOL or BTC in a mi
 
 ```
 σ1m(token) = stdev(hourly log returns over 7 days, from the CoinGecko sparkline) / √60
-             clamped to [0.02 %, 0.8 %]
-z(token,t) = (price(t) / price(start) − 1) / σ1m      clamped to ±4      ← that gecko's PULL
+             clamped to [0.07 %, 0.8 %]
+z(token,t) = (price(t) / price(start) − 1) / σ1m      clamped to ±2.5    ← that gecko's PULL
 Pull(team) = Σ z over its 5 geckos
 D(t)       = Pull(you) − Pull(opponent)
 rope(t)    = clamp(D / D_KO, −1, +1)                                     ← the rope position
 ```
 
 - **Plain-language version:** "Bitcoin usually moves about 0.09% a minute. If it moves +0.18%, that gecko pulls with strength **+2**. A memecoin that usually moves 0.5% needs +1% to pull as hard."
-- **KO:** if |D| ≥ `D_KO` at any moment, the losing side's front gecko crosses the pit edge. They get pulled in and the match ends early. `D_KO` is set from recorded live ticks so that about 15–20% of matches end in a KO (first guess: 4.0).
+- **KO:** if |D| ≥ `D_KO` (5.5) after the first 15 s, the losing side's front gecko crosses the pit edge. They get pulled in and the match ends early. Simulated on live ticks, about 18% of matches end in a KO.
 - **End of time:** the winner is the side the rope sits on. If |D| < 0.05, it's a **draw** and stakes are refunded.
 - **Measured live cadence:** each token ticks every **5–8 s** on the CoinGecko WebSocket. That's about 10 updates per gecko per match, so with 10 geckos the rope gets a jolt more than once a second.
 - **Measured scale:** over 45 s we saw BTC −0.067% (z ≈ −0.8), SOL +0.039% (z ≈ 0.45) and WIF +0.143% (z ≈ 1.3). So z sits in a healthy 0–2 range per minute.

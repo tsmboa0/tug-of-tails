@@ -4,16 +4,19 @@
 export const MATCH_SECONDS = 60;
 export const COUNTDOWN_SECONDS = 3;
 export const TEAM_SIZE = 5;
-/** Per-gecko pull is clamped to ±Z_CLAMP. */
-export const Z_CLAMP = 4;
+/** Per-gecko pull is capped at ±Z_CLAMP, under half of D_KO, so no single gecko can force a knockout. */
+export const Z_CLAMP = 2.5;
 /** |D| at which the losing side is pulled into the mud (KO). Calibrated from recorded ticks. */
 export const D_KO = 5.5;
+/** No knockouts before this point, so every match gets time to swing. */
+export const KO_GRACE_SECONDS = 15;
 /** |D| below this at full time is a draw. */
 export const DRAW_EPS = 0.05;
-/** Bounds for a token's usual one-minute move ("wiggle"), as a fraction. */
-export const SIGMA_MIN = 0.0002;
+/** Bounds for a token's usual one-minute move ("wiggle"), as a fraction. The floor stops tokens that
+ *  barely trade (tokenized stocks after hours) from turning one small tick into a huge pull. */
+export const SIGMA_MIN = 0.0007;
 export const SIGMA_MAX = 0.008;
-export const FORMULA_VERSION = 1;
+export const FORMULA_VERSION = 2;
 
 export type Side = "A" | "B";
 export type Phase = "lobby" | "countdown" | "live" | "done" | "void";
@@ -113,6 +116,8 @@ export interface MatchView {
   rope: number;
   result: MatchResult | null;
   escrow: EscrowInfo | null;
+  /** True until both teams have locked in: the server withholds every pick. */
+  picksHidden?: boolean;
   serverNow: number;
 }
 

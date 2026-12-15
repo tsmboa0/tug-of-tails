@@ -5,6 +5,15 @@ import { MatchSocket, apiUrl } from "../net/api";
 import type { Director, CommentaryLine } from "../game/director";
 import { CgBadge, TokenImg } from "../components/bits";
 import { sfx } from "../game/audio";
+import { music } from "../game/music";
+import { RotateGate } from "../components/RotateGate";
+import { layout, needsRotate, useLayout } from "../lib/layout";
+import { knowsMatch, loadRoster, picksFor } from "../lib/store";
+
+/** How long the winners get to celebrate before the results card covers the arena. */
+const CELEBRATE_MS = 5000;
+/** Safety net if the finish never plays (e.g. the tab was in the background). */
+const RESULT_FALLBACK_MS = 14000;
 
 export interface MatchProps {
   id: string;
@@ -12,10 +21,14 @@ export interface MatchProps {
   mySide: Side;
   onHome: () => void;
   onRematch: (m: MatchView, sameOpponent: boolean) => void;
+  /** Opened someone else's open challenge: send them to the draft instead. */
+  onJoinInstead: () => void;
   onToast: (s: string) => void;
 }
 
-export function MatchScreen({ id, director, mySide, onHome, onRematch, onToast }: MatchProps) {
+export function MatchScreen({ id, director, mySide, onHome, onRematch, onJoinInstead, onToast }: MatchProps) {
+  const lay = useLayout();
+  const [partying, setPartying] = useState(false);
   const [m, setM] = useState<MatchView | null>(null);
   const [now, setNow] = useState(Date.now());
   const [line, setLine] = useState<CommentaryLine | null>(null);
@@ -28,18 +41,35 @@ export function MatchScreen({ id, director, mySide, onHome, onRematch, onToast }
   useEffect(() => {
     bound.current = false;
     setShowResult(false);
+    setPartying(false);
+    setLine(null);
     director.onLine = (l) => setLine(l);
     let resultTimer = 0;
+    let fallback = 0;
+    let ended = false;
+    // the results card waits until the winners have had their moment
+    const offParty = director.engine.on((e) => {
+      if (e.kind !== "celebrate") return;
+      setPartying(true);
+      clearTimeout(resultTimer);
+      resultTimer = window.setTimeout(() => setShowResult(true), CELEBRATE_MS);
+    });
     const s = new MatchSocket(id, (msg) => {
       if (msg.type === "state") {
         const prevPhase = cur.current?.phase;
         cur.current = msg.match;
-        if (!bound.current && (msg.match.teams.B || msg.match.phase !== "lobby")) {
+        if (msg.match.phase === "lobby") {
+          // the server hides all picks for now, so show your own from this browser's memory
+          const own = picksFor(id);
+          void loadRoster().then((r) => {
+            if (cur.current?.phase === "lobby") director.setLineup(own.flatMap((t) => r.find((x) => x.id === t) ?? []), [], "idle");
+          });
+        } else if (!bound.current) {
           director.bindMatch(msg.match, mySide);
           bound.current = true;
         }
-        if (msg.match.phase === "lobby" && msg.match.teams.B === null) director.bindMatch(msg.match, mySide);
         director.applyState(msg.match, s.serverNow());
+        if (msg.match.phase === "countdown" || msg.match.phase === "live") music.play("match");
         if (prevPhase !== "live" && msg.match.phase === "live") sfx.whistle();
         setM({ ...msg.match });
       } else if (msg.type === "tick" && cur.current) {
@@ -65,8 +95,12 @@ export function MatchScreen({ id, director, mySide, onHome, onRematch, onToast }
         cur.current.phase = "done";
         director.finish(msg.result);
         setM({ ...cur.current });
-        clearTimeout(resultTimer);
-        resultTimer = window.setTimeout(() => setShowResult(true), 3600);
+        // the result is sent again once a stake settles on-chain; only the first one ends the match
+        if (!ended) {
+          ended = true;
+          music.stop(0.4);
+          fallback = window.setTimeout(() => setShowResult(true), RESULT_FALLBACK_MS);
+        }
       } else if (msg.type === "event") {
         if (msg.kind === "joined") onToast("Your rival has joined! Get ready…");
         if (msg.kind === "void") onToast("Match void: live prices were unavailable. Nothing was lost.");
@@ -82,7 +116,14 @@ export function MatchScreen({ id, director, mySide, onHome, onRematch, onToast }
         last = t;
         const sn = s.serverNow();
         setNow(sn);
-        if (cur.current) director.clock(cur.current, sn);
+        const c = cur.current;
+        if (c) {
+          director.clock(c, sn);
+          if (c.phase === "live" && c.endAt) {
+            const last10 = Math.min(1, Math.max(0, (12000 - (c.endAt - sn)) / 4000));
+            music.set(Math.max(0.3 + Math.abs(c.rope) * 0.4, last10), last10);
+          }
+        }
       }
       raf = requestAnimationFrame(loop);
     };
@@ -90,10 +131,33 @@ export function MatchScreen({ id, director, mySide, onHome, onRematch, onToast }
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(resultTimer);
+      clearTimeout(fallback);
+      offParty();
       s.close();
       director.onLine = null;
     };
   }, [id, director, mySide, onToast]);
+
+  // victory or defeat sting as the party starts, then back to the relaxed loop with the results
+  const winner = m?.result?.winner;
+  useEffect(() => {
+    if (partying && winner) music.sting(winner === "draw" ? "draw" : winner === mySide ? "win" : "lose");
+  }, [partying, winner, mySide]);
+  useEffect(() => {
+    if (showResult) music.play("menu");
+  }, [showResult]);
+
+  // matches are played sideways on phones; the waiting room stays upright so the link is easy to share
+  const inScene = !!m && m.phase !== "lobby" && m.phase !== "void";
+  useEffect(() => {
+    layout.setWantLand(inScene);
+    return () => layout.setWantLand(false);
+  }, [inScene]);
+
+  const strangersLobby = m?.phase === "lobby" && !knowsMatch(id);
+  useEffect(() => {
+    if (strangersLobby) onJoinInstead();
+  }, [strangersLobby, onJoinInstead]);
 
   // countdown beeps
   const toStart = m?.phase === "countdown" && m.startAt ? m.startAt - now : null;
@@ -124,6 +188,7 @@ export function MatchScreen({ id, director, mySide, onHome, onRematch, onToast }
     const link = `${location.origin}/c/${m.id}`;
     const xText = encodeURIComponent(`I challenge you to Tug of Tails 🦎🪢 My five geckos vs yours, live prices pull the rope.`);
     return (
+      <div className="waiting-wrap">
       <motion.div className="waiting panel" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
         <h2>Challenge ready!</h2>
         <p style={{ margin: "8px 0 0", color: "#6b5443" }}>Send this link to a friend. The match starts the moment they lock in their five. Your picks stay hidden until then.</p>
@@ -141,15 +206,19 @@ export function MatchScreen({ id, director, mySide, onHome, onRematch, onToast }
             Home
           </button>
         </div>
-        <p style={{ marginTop: 14, fontSize: 13, color: "#8a7462" }}>Waiting for your rival…</p>
+        {needsRotate(lay) && <p className="turn-hint">Turn your phone sideways once you've shared the link. The match starts the moment they lock in.</p>}
+        <p style={{ marginTop: 14, fontSize: 13, color: "#6b5443" }}>Waiting for your rival…</p>
       </motion.div>
+      </div>
     );
   }
+
+  if (inScene && needsRotate(lay)) return <RotateGate live={m.phase === "live"} onForce={() => layout.force(true)} onBack={onHome} />;
 
   return (
     <>
       {/* HUD */}
-      {(m.phase === "live" || m.phase === "countdown" || (m.phase === "done" && !showResult)) && !showVs && (
+      {(m.phase === "live" || m.phase === "countdown" || (m.phase === "done" && !partying && !showResult)) && !showVs && (
         <div className="hud-top">
           <TeamCard side="left" name={mine?.name ?? "You"} pull={myPull} ids={mine?.tokens ?? []} m={m} flash={flash} />
           <div className="clock">
@@ -205,8 +274,8 @@ export function MatchScreen({ id, director, mySide, onHome, onRematch, onToast }
             <div className="count pull">PULL!</div>
           </motion.div>
         )}
-        {m.phase === "done" && m.result?.reason === "ko" && !showResult && (
-          <motion.div key="ko" className="overlay-center" initial={{ scale: 3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.3, type: "spring", stiffness: 260, damping: 12 }}>
+        {m.phase === "done" && m.result?.reason === "ko" && !partying && !showResult && (
+          <motion.div key="ko" className="overlay-center" initial={{ scale: 3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 1.5, opacity: 0 }} transition={{ delay: 0.3, type: "spring", stiffness: 260, damping: 12 }}>
             <div className="banner-ko">KO!</div>
           </motion.div>
         )}
@@ -225,16 +294,27 @@ export function MatchScreen({ id, director, mySide, onHome, onRematch, onToast }
         </div>
       ) : null}
 
+      {/* enjoy the celebration; tap to skip ahead */}
+      {m.phase === "done" && partying && !showResult && (
+        <button className="skip-party" onClick={() => setShowResult(true)}>
+          <motion.span className="chip" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.2 }}>
+            Tap for results
+          </motion.span>
+        </button>
+      )}
+
       {/* result */}
       <AnimatePresence>{showResult && m.result && <ResultCard m={m} r={m.result} mySide={mySide} onHome={onHome} onRematch={onRematch} />}</AnimatePresence>
 
       {m.phase === "void" && (
+        <div className="waiting-wrap">
         <div className="waiting panel">
           <h2>Match void</h2>
           <p style={{ color: "#6b5443" }}>Live prices were unavailable, so this match didn't count. Any stake is refunded.</p>
           <button className="btn" onClick={onHome}>
             Back home
           </button>
+        </div>
         </div>
       )}
       <div className="corner">
@@ -244,6 +324,13 @@ export function MatchScreen({ id, director, mySide, onHome, onRematch, onToast }
   );
 }
 
+/** Signed pull with one decimal; tiny values read as a plain 0.0. */
+function pullText(v: number) {
+  const r = Math.round(v * 10) / 10;
+  return r === 0 ? "0.0" : `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}`;
+}
+const pullClass = (v: number) => (Math.abs(v) < 0.05 ? "" : v > 0 ? "up" : "down");
+
 function TeamCard({ side, name, pull, ids, m, flash }: { side: "left" | "right"; name: string; pull: number; ids: string[]; m: MatchView; flash: Record<string, "up" | "down"> }) {
   return (
     <div className={`team-card ${side}`}>
@@ -251,9 +338,8 @@ function TeamCard({ side, name, pull, ids, m, flash }: { side: "left" | "right";
         {side === "left" && <span className="team-dot" style={{ background: "var(--jade)" }} />}
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
         {side === "right" && <span className="team-dot" style={{ background: "var(--ember)" }} />}
-        <span className="pull num" style={{ color: pull >= 0 ? "var(--up)" : "var(--down)" }} title="Team pull: each gecko's move divided by its usual one-minute move">
-          {pull >= 0 ? "+" : "−"}
-          {Math.abs(pull).toFixed(1)}
+        <span className={`pull num ${pullClass(pull)}`} title="Team pull: each gecko's move divided by its usual one-minute move">
+          {pullText(pull)}
         </span>
       </div>
       <div className="mini-row">
@@ -308,7 +394,7 @@ function ResultCard({ m, r, mySide, onHome, onRematch }: { m: MatchView; r: Matc
         {m.escrow && m.escrow.stakeLamports > 0 && (
           <>
             {" "}
-            · {draw ? "stakes refunded" : won ? `+${((m.escrow.stakeLamports * 2) / 1e9).toFixed(2)} SOL` : `−${(m.escrow.stakeLamports / 1e9).toFixed(2)} SOL`}
+            · {draw ? "stakes refunded" : won ? `won the ${((m.escrow.stakeLamports * 2) / 1e9).toFixed(2)} SOL pot` : `lost ${(m.escrow.stakeLamports / 1e9).toFixed(2)} SOL`}
           </>
         )}
       </div>
@@ -317,7 +403,7 @@ function ResultCard({ m, r, mySide, onHome, onRematch }: { m: MatchView; r: Matc
           <div key={side} className={`bd-col ${k === 0 ? "jade" : "ember"}`}>
             <h3>
               <span>{k === 0 ? mineName : theirName}</span>
-              <span>{(r.pulls[side === "A" ? 0 : 1] >= 0 ? "+" : "−") + Math.abs(r.pulls[side === "A" ? 0 : 1]).toFixed(1)}</span>
+              <span>{pullText(r.pulls[side === "A" ? 0 : 1])}</span>
             </h3>
             {rows(side).map((p) => {
               const t = m.tokens[p.id];
@@ -332,7 +418,7 @@ function ResultCard({ m, r, mySide, onHome, onRematch }: { m: MatchView; r: Matc
                     </div>
                   </div>
                   <span className={`num ${p.move > 0 ? "up" : p.move < 0 ? "down" : ""}`}>{fmtPct(p.move)}</span>
-                  <span className={`pz num ${p.z > 0 ? "up" : p.z < 0 ? "down" : ""}`}>{(p.z >= 0 ? "+" : "−") + Math.abs(p.z).toFixed(1)}</span>
+                  <span className={`pz num ${pullClass(p.z)}`}>{pullText(p.z)}</span>
                 </div>
               );
             })}

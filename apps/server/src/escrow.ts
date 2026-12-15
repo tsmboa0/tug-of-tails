@@ -169,11 +169,12 @@ class Escrow {
     return PublicKey.findProgramAddressSync([Buffer.from("match"), matchIdBytes(matchId)], PROGRAM_ID!)[0];
   }
 
-  private commit(team: string[], matchId: string) {
-    return createHash("sha256").update(`${[...team].sort().join(",")}:${matchId}`).digest();
+  /** Salted, so nobody can brute-force the picks from the chain before kickoff. The salt is in the match log. */
+  private commit(team: string[], matchId: string, salt: string) {
+    return createHash("sha256").update(`${[...team].sort().join(",")}:${matchId}:${salt}`).digest();
   }
 
-  private ixCreate(matchId: string, creator: PublicKey, stake: number, team: string[]) {
+  private ixCreate(matchId: string, creator: PublicKey, stake: number, team: string[], salt: string) {
     return new TransactionInstruction({
       programId: PROGRAM_ID!,
       keys: [
@@ -181,11 +182,11 @@ class Escrow {
         { pubkey: creator, isSigner: true, isWritable: true },
         { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
       ],
-      data: Buffer.concat([disc("create_match"), matchIdBytes(matchId), u64(stake), this.commit(team, matchId), i64(900)]),
+      data: Buffer.concat([disc("create_match"), matchIdBytes(matchId), u64(stake), this.commit(team, matchId, salt), i64(900)]),
     });
   }
 
-  private ixJoin(matchId: string, joiner: PublicKey, team: string[]) {
+  private ixJoin(matchId: string, joiner: PublicKey, team: string[], salt: string) {
     return new TransactionInstruction({
       programId: PROGRAM_ID!,
       keys: [
@@ -193,7 +194,7 @@ class Escrow {
         { pubkey: joiner, isSigner: true, isWritable: true },
         { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
       ],
-      data: Buffer.concat([disc("join_match"), this.commit(team, matchId)]),
+      data: Buffer.concat([disc("join_match"), this.commit(team, matchId, salt)]),
     });
   }
 
@@ -228,7 +229,7 @@ class Escrow {
     const m = this.engine.create({ mode: o.mode, team: o.team, name: o.name, persona: o.persona, wallet: o.wallet, autoStart: false });
     m.escrow = { matchPda: this.pda(m.id).toBase58(), stakeLamports: stake, state: "none" } satisfies EscrowInfo;
     m.onDone = (mm) => void this.settle(mm);
-    const tx = await this.unsignedTx(this.ixCreate(m.id, wallet, stake, o.team), wallet);
+    const tx = await this.unsignedTx(this.ixCreate(m.id, wallet, stake, o.team, m.salt), wallet);
     return { escrow: { matchId: m.id, tx, matchPda: m.escrow.matchPda, stakeLamports: stake } };
   }
 
@@ -243,7 +244,7 @@ class Escrow {
     m.escrow.state = "open";
     m.escrow.createTx = sig;
     if (m.mode === "cpu") {
-      const ix = this.ixJoin(m.id, this.referee!.publicKey, m.teams.B!.tokens);
+      const ix = this.ixJoin(m.id, this.referee!.publicKey, m.teams.B!.tokens, m.salt);
       const joinTx = await sendTx(this.conn, new Transaction().add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 60000 }), ix), [this.referee!]);
       m.escrow.joinTx = joinTx;
       m.escrow.state = "joined";
@@ -260,7 +261,7 @@ class Escrow {
     if (m.escrow?.state !== "open") throw new Error("This challenge isn't ready for a rival yet.");
     const wallet = new PublicKey(o.wallet);
     pendingJoins.set(m.id, { team: o.team, name: o.name, wallet: o.wallet });
-    const tx = await this.unsignedTx(this.ixJoin(m.id, wallet, o.team), wallet);
+    const tx = await this.unsignedTx(this.ixJoin(m.id, wallet, o.team, m.salt), wallet);
     return { escrow: { matchId: m.id, tx, matchPda: m.escrow.matchPda, stakeLamports: m.escrow.stakeLamports } };
   }
 

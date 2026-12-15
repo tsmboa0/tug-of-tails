@@ -453,13 +453,24 @@ export class Gecko {
     for (const p of x._pads) set(p, { fill: far ? c.skin : c.skinLight, stroke: c.outline });
   }
 
+  private labelScale = 1;
+  private lastLabel: [string, number] = ["", 0];
+  setLabelScale(k: number) {
+    if (k === this.labelScale) return;
+    this.labelScale = k;
+    if (this.lastLabel[0]) this.setLabel(...this.lastLabel);
+  }
+
   setLabel(text: string, dir: number) {
     const L = this.label;
     if (!L) return;
-    const key = `${text}|${dir}`;
+    this.lastLabel = [text, dir];
+    const key = `${text}|${dir}|${this.labelScale}`;
     if (L.val === key) return;
     L.val = key;
-    const [sym, ...rest] = text.split(" ");
+    const [full, ...rest] = text.split(" ");
+    // enlarged phone labels: keep long tickers inside their gecko's slot
+    const sym = this.labelScale > 1 && full.length > 6 ? `${full.slice(0, 5)}…` : full;
     const move = rest.join(" ");
     L.text.textContent = sym;
     L.sub.textContent = move ? `${dir > 0 ? "▲" : dir < 0 ? "▼" : ""} ${move.replace(/^[+−-]/, "")}`.trim() : "";
@@ -701,12 +712,12 @@ export class Gecko {
       hfx = sfx + 35;
       hfy = sfy + 8 - fl;
     } else if (armsUp > 0) {
-      // near arm: fist pump forward · far arm: raised behind the head
+      // both arms thrown up past the big head (rubber-hose stretch keeps the happy face clear)
       const w = Math.sin(this.celebratePhase * 1.4);
-      hnx = snx + 38;
-      hny = sny - 14 - w * 14;
-      hfx = sfx - 12 + w * 4;
-      hfy = sfy - 40;
+      hnx = snx - 30 + w * 7;
+      hny = sny - 76 - Math.abs(w) * 8;
+      hfx = sfx + 50 + w * 7;
+      hfy = sfy - 72 - Math.abs(w) * 8;
     } else if (sit > 0) {
       hnx = snx + 18;
       hny = toLocalY(groundY) - 4;
@@ -720,8 +731,9 @@ export class Gecko {
       hfx = sfx + 7 - sw;
       hfy = sny + 32;
     }
-    const aN = ik2(snx, sny, hnx, hny, UPPER, FORE, 1);
-    const aF = ik2(sfx, sfy, hfx, hfy, UPPER, FORE, 1);
+    const stretch = armsUp > 0 ? 2.1 : 1;
+    const aN = ik2(snx, sny, hnx, hny, UPPER * stretch, FORE * stretch, armsUp > 0 ? -1 : 1);
+    const aF = ik2(sfx, sfy, hfx, hfy, UPPER * stretch, FORE * stretch, 1);
     this.hands[0] = [this.x + aN.ex * fc * s, this.y + aN.ey * s];
     this.hands[1] = [this.x + aF.ex * fc * s, this.y + aF.ey * s];
 
@@ -788,7 +800,7 @@ export class Gecko {
     if (this.label) {
       const hx = this.x + fc * (rot(NECK[0] + 22, NECK[1] - 40, leanR)[0]) * s;
       const hy = this.y + rot(NECK[0] + 22, NECK[1] - 40, leanR)[1] * s - 26;
-      set(this.label.g, { transform: `translate(${f1(hx)} ${f1(Math.min(hy, this.y - 128 * s) - 4)})` });
+      set(this.label.g, { transform: `translate(${f1(hx)} ${f1(Math.min(hy, this.y - 128 * s) - 4)}) scale(${this.labelScale})` });
     }
   }
 

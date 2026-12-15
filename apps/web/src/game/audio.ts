@@ -1,5 +1,5 @@
 // All sound is synthesised with WebAudio: no files, no licensing.
-import { soundOn } from "../lib/store";
+import { soundMode } from "../lib/store";
 
 class Sfx {
   private ctx: AudioContext | null = null;
@@ -7,7 +7,7 @@ class Sfx {
   private crowdGain: GainNode | null = null;
   private crowdFilter: BiquadFilterNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
-  enabled = soundOn();
+  enabled = soundMode() !== "off";
 
   private ac() {
     if (!this.enabled) return null;
@@ -39,6 +39,12 @@ class Sfx {
     this.enabled = v;
     if (!v) this.crowd(0);
     if (this.master) this.master.gain.value = v ? 0.55 : 0;
+  }
+
+  /** Shared context, output and noise for the soundtrack. Null while muted. */
+  bus(): { ctx: AudioContext; out: AudioNode; noise: AudioBuffer } | null {
+    const ctx = this.ac();
+    return ctx && this.master && this.noiseBuf ? { ctx, out: this.master, noise: this.noiseBuf } : null;
   }
 
   /** Call from any user gesture so later sounds can play. */

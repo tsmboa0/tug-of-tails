@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { D_KO } from "@tug/shared";
+import { D_KO, KO_GRACE_SECONDS, Z_CLAMP } from "@tug/shared";
 
 export function HowItWorks({ onClose, programId }: { onClose: () => void; programId?: string }) {
   return (
@@ -30,7 +30,8 @@ export function HowItWorks({ onClose, programId }: { onClose: () => void; progra
         </p>
         <ul>
           <li>Team pull = the sum of your five geckos' pulls. The rope sits on the side with more pull.</li>
-          <li>A lead of {D_KO.toFixed(1)} pull or more drags the other team into the mud: KO.</li>
+          <li>One gecko can pull at most {Z_CLAMP}, so it takes a team to win.</li>
+          <li>After the first {KO_GRACE_SECONDS} seconds, a lead of {D_KO.toFixed(1)} pull drags the other team into the mud: KO.</li>
           <li>The server referees every match from the live price stream and publishes the full price log with a hash, so anyone can check the result.</li>
         </ul>
         <h4 style={{ fontFamily: "var(--display)", fontWeight: 400, fontSize: 22, margin: "10px 0 6px" }}>Playing for SOL (devnet)</h4>

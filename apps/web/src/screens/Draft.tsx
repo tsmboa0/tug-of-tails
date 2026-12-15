@@ -20,6 +20,8 @@ export interface DraftProps {
   onBack: () => void;
   extra?: ReactNode;
   exclude?: string[];
+  /** Shown at the right end of the title row (the wallet button on wide screens). */
+  headerRight?: ReactNode;
 }
 
 const WIGGLE = ["", "Calm", "Steady", "Lively", "Wild", "Wild"];
@@ -62,6 +64,7 @@ export function Draft(p: DraftProps) {
             </svg>
           </button>
           <h2>{p.title}</h2>
+          {p.headerRight && <div className="head-right">{p.headerRight}</div>}
         </div>
         <p>{p.subtitle}</p>
         <div className="draft-tools">

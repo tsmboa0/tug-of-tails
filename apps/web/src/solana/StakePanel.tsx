@@ -1,14 +1,16 @@
 // Staked play on Solana devnet: connect a wallet, stake into the escrow PDA, the house matches it.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { WalletReadyState } from "@solana/wallet-adapter-base";
 import { LAMPORTS_PER_SOL, Transaction } from "@solana/web3.js";
 import { api } from "../net/api";
 import { pollConfirm } from "./tx";
 import type { MatchView } from "@tug/shared";
+import { shortAddr, useFaucet } from "./Wallet";
 
 export interface Staking {
   enabled: boolean;
+  connected: boolean;
+  /** Connected with enough devnet SOL for the chosen stake. */
   ready: boolean;
   stakeSol: number;
   setStakeSol: (n: number) => void;
@@ -77,6 +79,7 @@ export function useStaking(): Staking {
 
   return {
     enabled,
+    connected: connected && !!publicKey,
     ready: enabled && connected && balance !== null && balance >= stakeSol + 0.005,
     stakeSol,
     setStakeSol,
@@ -89,81 +92,32 @@ export function useStaking(): Staking {
   };
 }
 
-const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
-
 export function StakePanel({ staking, onToast }: { staking: Staking; onToast: (s: string) => void }) {
-  const { wallets, select, connect, disconnect, connected, wallet, connecting } = useWallet();
-  const [dripping, setDripping] = useState(false);
-  const usable = useMemo(() => wallets.filter((w) => w.readyState === WalletReadyState.Installed || w.readyState === WalletReadyState.Loadable), [wallets]);
+  const { dripping, drip } = useFaucet(staking, onToast);
 
-  useEffect(() => {
-    if (wallet && !connected && !connecting) connect().catch(() => {});
-  }, [wallet, connected, connecting, connect]);
+  if (!staking.enabled) return <div className="stake-row">On-chain escrow is warming up. Free matches work right now.</div>;
 
-  if (!staking.enabled)
-    return <div className="stake-row">On-chain escrow is warming up. Free matches work right now.</div>;
-
-  if (!connected)
-    return (
-      <div className="stake-row">
-        <span style={{ fontWeight: 900 }}>Connect a devnet wallet:</span>
-        {usable.length ? (
-          usable.map((w) => (
-            <button key={w.adapter.name} className="btn small cream" onClick={() => select(w.adapter.name)}>
-              <img src={w.adapter.icon} alt="" width={18} height={18} /> {w.adapter.name}
-            </button>
-          ))
-        ) : (
-          <span>
-            No Solana wallet found.{" "}
-            <a href="https://phantom.com/download" target="_blank" rel="noreferrer">
-              Get Phantom
-            </a>{" "}
-            and switch it to Devnet.
-          </span>
-        )}
-      </div>
-    );
+  // the main button says "Connect wallet" until there is one
+  if (!staking.connected) return <div className="stake-row">Connect a wallet to stake. It's devnet SOL, so it's play money.</div>;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div className="stake-row" style={{ justifyContent: "space-between" }}>
+    <div className="stake-box">
+      <div className="stake-row">
         <span className="chip" title={staking.address ?? ""}>
-          ◎ {staking.address ? short(staking.address) : ""} · {staking.balance === null ? "…" : `${staking.balance.toFixed(2)} SOL`} · devnet
+          ◎ {staking.address ? shortAddr(staking.address) : ""} · {staking.balance === null ? "…" : `${staking.balance.toFixed(2)} SOL`}
         </span>
-        <span style={{ display: "flex", gap: 6 }}>
-          <button
-            className="btn small sky"
-            disabled={dripping}
-            onClick={async () => {
-              if (!staking.address) return;
-              setDripping(true);
-              try {
-                await api.post("/api/faucet", { wallet: staking.address });
-                onToast("+0.5 devnet SOL is on its way!");
-                setTimeout(staking.refreshBalance, 1500);
-              } catch (e) {
-                onToast((e as Error).message);
-              } finally {
-                setDripping(false);
-              }
-            }}
-          >
-            {dripping ? "Sending…" : "Get devnet SOL"}
-          </button>
-          <button className="btn small cream" onClick={() => disconnect()}>
-            ⏏
-          </button>
-        </span>
+        <button className="btn small sky" disabled={dripping} onClick={drip}>
+          {dripping ? "Sending…" : "Get devnet SOL"}
+        </button>
       </div>
       <div className="stake-row">
-        <span style={{ fontWeight: 900 }}>Stake:</span>
+        <b>Stake</b>
         {[0.05, 0.1, 0.25].map((v) => (
-          <button key={v} className={`tab ${staking.stakeSol === v ? "on" : ""}`} onClick={() => staking.setStakeSol(v)}>
-            {v} SOL
+          <button key={v} className={`tab ${staking.stakeSol === v ? "on" : ""}`} aria-pressed={staking.stakeSol === v} onClick={() => staking.setStakeSol(v)}>
+            {v}
           </button>
         ))}
-        <span style={{ color: "#6b5443", fontSize: 12.5 }}>Win {(staking.stakeSol * 2).toFixed(2)} SOL · held in escrow until the whistle</span>
+        <span className="stake-note">Win {(staking.stakeSol * 2).toFixed(2)} SOL. Held in escrow until the whistle.</span>
       </div>
     </div>
   );

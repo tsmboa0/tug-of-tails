@@ -71,9 +71,23 @@ export function sideFor(matchId: string): "A" | "B" {
 export function setSideFor(matchId: string, side: "A" | "B") {
   ls.set(`tot:side:${matchId}`, side);
 }
-export function soundOn() {
-  return ls.get("tot:sound") !== "off";
+/** Did this browser create or join that match? */
+export function knowsMatch(matchId: string) {
+  return ls.get(`tot:side:${matchId}`) !== null;
 }
-export function setSoundOn(v: boolean) {
-  ls.set("tot:sound", v ? "on" : "off");
+/** The server hides picks until both teams lock in, so the creator's browser remembers its own. */
+export function setPicksFor(matchId: string, picks: string[]) {
+  ls.set(`tot:picks:${matchId}`, picks.join(","));
+}
+export function picksFor(matchId: string): string[] {
+  return (ls.get(`tot:picks:${matchId}`) ?? "").split(",").filter(Boolean);
+}
+
+export type SoundMode = "on" | "sfx" | "off";
+export function soundMode(): SoundMode {
+  const v = ls.get("tot:sound");
+  return v === "off" || v === "sfx" ? v : "on";
+}
+export function setSoundMode(v: SoundMode) {
+  ls.set("tot:sound", v);
 }

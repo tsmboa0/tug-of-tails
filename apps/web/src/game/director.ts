@@ -14,6 +14,7 @@ export function scaleForMcap(mcap: number) {
   return 0.98 + k * 0.2;
 }
 
+const whose = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 export class Director {
@@ -135,18 +136,18 @@ export class Director {
     // lead changes
     const sign = Math.abs(u) < 0.06 ? 0 : Math.sign(u);
     if (sign !== 0 && sign !== this.leadSign) {
-      if (this.leadSign !== 0) this.say(sign > 0 ? `Lead change! ${this.names.left} take over.` : `Lead change! ${this.names.right} take over.`, sign > 0 ? "jade" : "ember", true);
+      if (this.leadSign !== 0) this.say(`Lead change! ${sign > 0 ? this.names.left : this.names.right} pulls ahead.`, sign > 0 ? "jade" : "ember", true);
       this.leadSign = sign;
     }
     // danger
     const now = performance.now();
     if (u < -0.72 && now - this.saidDanger.L > 8000) {
       this.saidDanger.L = now;
-      this.say(`${this.names.left} are one step from the mud!`, "ember", true);
+      this.say(`${whose(this.names.left)} geckos are one step from the mud!`, "ember", true);
     }
     if (u > 0.72 && now - this.saidDanger.R > 8000) {
       this.saidDanger.R = now;
-      this.say(`${this.names.right} are teetering on the edge!`, "jade", true);
+      this.say(`${whose(this.names.right)} geckos are teetering on the edge!`, "jade", true);
     }
   }
 
@@ -163,8 +164,14 @@ export class Director {
       this.engine.setPull(pos.side, pos.index, zz, dz, `${t?.symbol ?? id} ${fmtPct(move)}`);
       if (impulses && Math.abs(dz) > 0.45 && t) {
         const mine = pos.side < 0;
-        if (dz > 0) this.say(pick([`${t.symbol} gecko surges ${fmtPct(move)}!`, `${t.symbol} digs in, ${fmtPct(move)}!`, `Huge heave from ${t.symbol}!`]), mine ? "jade" : "ember");
-        else this.say(pick([`${t.symbol} gecko loses its footing!`, `${t.symbol} slips, ${fmtPct(move)}.`, `Uh oh, ${t.symbol} is sliding!`]), mine ? "ember" : "jade");
+        // the % shown is the move since kickoff, so a rebound can still be below zero
+        if (dz > 0) {
+          const lines = move > 0 ? [`${t.symbol} gecko surges, ${fmtPct(move)}!`, `${t.symbol} digs in, ${fmtPct(move)}!`, `Huge heave from ${t.symbol}!`] : [`${t.symbol} claws its way back!`, `${t.symbol} finds its grip again!`];
+          this.say(pick(lines), mine ? "jade" : "ember");
+        } else {
+          const lines = move < 0 ? [`${t.symbol} gecko loses its footing!`, `${t.symbol} slips, ${fmtPct(move)}.`, `Uh oh, ${t.symbol} is sliding!`] : [`${t.symbol} gives some ground back.`, `${t.symbol} loosens its grip!`];
+          this.say(pick(lines), mine ? "ember" : "jade");
+        }
       }
     }
   }

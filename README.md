@@ -7,6 +7,7 @@ Tug of Tails is a 60-second tug-of-war game where every player is a gecko and ev
 - Whoever has the rope on their side at the whistle wins.
 - Drag the other team over the edge first and it's a **KO**: losers go face-first into the mud.
 - Play free, challenge a friend with a link, or stake devnet SOL in an **on-chain escrow**.
+- Works on phones too: matches are played sideways, and the game can turn the screen for you if rotation lock is on.
 
 > Built for the CoinGecko × Superteam **Long Tail** hackathon (Consumer Apps track). The whole project was built during the hackathon window: the first commit is from 15 Dec 2026.
 
@@ -23,7 +24,7 @@ Tug of Tails is a 60-second tug-of-war game where every player is a gecko and ev
 ## How to play
 1. **Pick five.** Choose five tokens from the live Solana roster. Each becomes a gecko wearing its token's colours (sampled from the coin logo) and its logo on its jersey.
 2. **Prices pull.** For 60 seconds, CoinGecko's live price stream ticks every 5–8 s per token. Each tick makes that gecko heave or slip. The rope follows the difference in team pull.
-3. **Into the mud.** The team with the rope on its side at the whistle wins. A lead of 5.5 pull drags the other team into the mud early.
+3. **Into the mud.** The team with the rope on its side at the whistle wins. After the first 15 seconds, a lead of 5.5 pull drags the other team into the mud early.
 
 **Why Bitcoin can beat a memecoin.** Every gecko is measured against its own *usual wiggle*: how much the token normally moves in a minute, taken from its 7-day CoinGecko price history.
 - If BTC usually moves 0.09% a minute and moves +0.18%, that gecko pulls **+2**.
@@ -32,12 +33,12 @@ Tug of Tails is a 60-second tug-of-war game where every player is a gecko and ev
 So drafting is about direction, not just picking the wildest coins.
 
 ```
-σ1m(token) = stdev(hourly log returns, 7d sparkline) / √60     (clamped 0.02%–0.8%)
-pull(token) = (price / start price − 1) / σ1m                   (clamped ±4)
-D = Σ pull(your five) − Σ pull(their five)        KO when |D| ≥ 5.5 · draw when |D| < 0.05
+σ1m(token) = stdev(hourly log returns, 7d sparkline) / √60     (clamped 0.07%–0.8%)
+pull(token) = (price / start price − 1) / σ1m                   (clamped ±2.5)
+D = Σ pull(your five) − Σ pull(their five)        KO when |D| ≥ 5.5 after 15 s · draw when |D| < 0.05
 ```
 
-The KO threshold was calibrated by replaying recorded live ticks: about 1 in 6 matches ends in a KO, and the rest go the full minute.
+These limits were tuned by simulating 2,500 random matches on live ticks: about 18% ended in a KO, and the rest went the full minute. The per-gecko cap is under half the KO threshold, so no single token can force a knockout.
 
 ---
 
@@ -58,7 +59,7 @@ The key never reaches the browser; every call goes through the server. The live 
 - **Wallets**: Phantom, Solflare and Backpack via Wallet Standard, on devnet.
 - **Escrow program**: [`programs/escrow`](programs/escrow/programs/tug_escrow/src/lib.rs), written in Anchor and deployed to devnet at
   **`4MNurqpQDUaqWzbP9tbz3DgbqBZKGD17GEM4hQBEDCcj`** ([explorer](https://explorer.solana.com/address/4MNurqpQDUaqWzbP9tbz3DgbqBZKGD17GEM4hQBEDCcj?cluster=devnet)).
-  - `create_match`: the player stakes SOL into a **match PDA** (`["match", match_id]`), together with a sha256 commitment to their picks.
+  - `create_match`: the player stakes SOL into a **match PDA** (`["match", match_id]`), together with a salted sha256 commitment to their picks. The salt is published in the match log afterwards.
   - `join_match`: the rival (or the house, in staked-vs-CPU) matches the stake.
   - `settle(outcome, result_hash)`: only the referee can call this. The pot can **only** go to one of the two players, or back to both on a draw. The sha256 of the full match log is stored on-chain.
   - `refund_expired`: if the referee never settles, **anyone** can refund both players 15 minutes after the join.
@@ -66,6 +67,7 @@ The key never reaches the browser; every call goes through the server. The live 
 - **Built-in faucet**: the "Get devnet SOL" button sends 0.5 devnet SOL, so judges can try staking without hunting for a faucet.
 
 ### Trust model (plainly)
+- **Hidden picks:** until both teams lock in, the server sends nobody any picks, and the on-chain commitment is salted so it can't be brute-forced.
 - **Trusted:** the referee (our server) reports CoinGecko prices honestly.
 - **Not trusted:** custody. Funds sit in a program-owned PDA and can only reach a player.
 - **Verifiable:** every finished match publishes its canonical log (teams, σ values, baseline and final prices, every tick, formula version) at `/api/match/<id>/log`. The sha256 of that log is the `result_hash` passed to `settle`. Anyone can recompute both the winner and the hash.
@@ -118,7 +120,7 @@ browser ◄── WebSocket: state · tick · event · result ◄─────
 
 | Path | Contents |
 | --- | --- |
-| `apps/web` | Vite + React 19. `src/game` is the arena: a procedural gecko rig with two-bone IK, a face rig with 11 emotions, a Verlet rope, a step-and-skid feet system, particles, and a camera with slow-mo and letterbox. Every sound is synthesised in WebAudio. |
+| `apps/web` | Vite + React 19. `src/game` is the arena: a procedural gecko rig with two-bone IK, a face rig with 11 emotions, a Verlet rope, a step-and-skid feet system, particles, and a camera with slow-mo and letterbox. Every sound, including the adaptive soundtrack, is synthesised in WebAudio. |
 | `apps/server` | Hono + ws. CoinGecko feed, match engine, CPU personas, escrow client and faucet. |
 | `packages/shared` | Scoring math and types, shared by the server and the browser. |
 | `programs/escrow` | Anchor program. |

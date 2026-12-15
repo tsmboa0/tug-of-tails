@@ -12,5 +12,6 @@ export default defineConfig({
       "/ws": { target: API.replace("http", "ws"), ws: true },
     },
   },
-  build: { target: "es2022", chunkSizeWarningLimit: 2000 },
+  // cssTarget lowers nested rules for phones a couple of years old
+  build: { target: "es2022", cssTarget: ["chrome107", "safari15.4", "firefox104"], chunkSizeWarningLimit: 2000 },
 });

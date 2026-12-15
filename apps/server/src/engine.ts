@@ -6,6 +6,7 @@ import {
   MATCH_SECONDS,
   D_KO,
   DRAW_EPS,
+  KO_GRACE_SECONDS,
   FORMULA_VERSION,
   PERSONAS,
   TEAM_SIZE,
@@ -54,6 +55,8 @@ export interface Match {
   result: MatchResult | null;
   escrow: EscrowInfo | null;
   log: { t: number; id: string; p: number }[];
+  /** Salts the on-chain pick commitments. Secret until the match log is published. */
+  salt: string;
   /** Called once the match is decided (for on-chain settlement). */
   onDone?: (m: Match) => void;
 }
@@ -125,6 +128,7 @@ export class MatchEngine {
       result: null,
       escrow: o.escrow ?? null,
       log: [],
+      salt: randomBytes(16).toString("hex"),
     };
     for (const id of o.team) m.tokens[id] = roster.byId.get(id)!;
     if (o.mode === "cpu") {
@@ -167,6 +171,7 @@ export class MatchEngine {
     for (const m of this.matches.values()) {
       if (m.phase === "countdown" && m.startAt && now >= m.startAt) this.goLive(m);
       else if (m.phase === "live" && m.endAt && now >= m.endAt) this.finish(m, "time");
+      else if (this.isKo(m, now)) this.finish(m, "ko");
       else if (m.phase === "lobby" && now - m.createdAt > LOBBY_TTL_MS) {
         m.phase = "void";
         this.push(m);
@@ -224,8 +229,12 @@ export class MatchEngine {
       m.log.push({ t: t.t, id: t.id, p: t.price });
       this.recompute(m);
       this.send(m.id, { type: "tick", matchId: m.id, t: t.t, id: t.id, price: t.price, z: m.z, pulls: m.pulls, D: m.D, rope: m.rope });
-      if (Math.abs(m.D) >= D_KO) this.finish(m, "ko");
+      if (this.isKo(m, Date.now())) this.finish(m, "ko");
     }
+  }
+
+  private isKo(m: Match, now: number) {
+    return m.phase === "live" && Math.abs(m.D) >= D_KO && now - (m.startAt ?? now) >= KO_GRACE_SECONDS * 1000;
   }
 
   private recompute(m: Match) {
@@ -252,21 +261,7 @@ export class MatchEngine {
     }
     const winners = winner === "draw" ? perToken : perToken.filter((p) => p.side === winner);
     const mvp = winners.slice().sort((x, y) => (winner === "draw" ? Math.abs(y.z) - Math.abs(x.z) : y.z - x.z))[0]?.id ?? null;
-    const record = {
-      v: FORMULA_VERSION,
-      id: m.id,
-      mode: m.mode,
-      teams: { A: m.teams.A.tokens, B: m.teams.B!.tokens },
-      sigma1m: Object.fromEntries(Object.entries(m.tokens).map(([id, t]) => [id, t.sigma1m])),
-      baseline: m.baseline,
-      final: m.prices,
-      ticks: m.log,
-      startAt: m.startAt,
-      endAt: m.endAt,
-      dKo: D_KO,
-      winner,
-      reason,
-    };
+    const record = this.record(m, winner, reason);
     const resultHash = createHash("sha256").update(canonicalJson(record)).digest("hex");
     m.result = { winner, reason, D: m.D, pulls: m.pulls, at: now, durationMs, perToken, resultHash, mvp };
     this.push(m);
@@ -289,14 +284,14 @@ export class MatchEngine {
     m.onDone?.(m);
   }
 
-  /** The canonical log that produced the result hash. */
-  logOf(m: Match) {
-    if (!m.result) return null;
+  /** The canonical match record. Its sha256 is the result hash stored on-chain. */
+  private record(m: Match, winner: Side | "draw", reason: MatchResult["reason"]) {
     return {
       v: FORMULA_VERSION,
       id: m.id,
       mode: m.mode,
       teams: { A: m.teams.A.tokens, B: m.teams.B!.tokens },
+      commitSalt: m.salt,
       sigma1m: Object.fromEntries(Object.entries(m.tokens).map(([id, t]) => [id, t.sigma1m])),
       baseline: m.baseline,
       final: m.prices,
@@ -304,22 +299,31 @@ export class MatchEngine {
       startAt: m.startAt,
       endAt: m.endAt,
       dKo: D_KO,
-      winner: m.result.winner,
-      reason: m.result.reason,
+      koAfterSeconds: KO_GRACE_SECONDS,
+      winner,
+      reason,
     };
+  }
+
+  logOf(m: Match) {
+    return m.result ? this.record(m, m.result.winner, m.result.reason) : null;
   }
 
   push(m: Match) {
     this.send(m.id, { type: "state", match: this.view(m) });
   }
 
+  /** What clients may see. Until both teams are locked in, nobody is sent any picks. */
   view(m: Match): MatchView {
+    const hidden = m.phase === "lobby";
+    const mask = (t: TeamState): TeamState => (hidden ? { ...t, tokens: [] } : t);
     return {
       id: m.id,
       mode: m.mode,
       phase: m.phase,
-      teams: m.teams,
-      tokens: m.tokens,
+      teams: { A: mask(m.teams.A), B: m.teams.B ? mask(m.teams.B) : null },
+      tokens: hidden ? {} : m.tokens,
+      picksHidden: hidden,
       createdAt: m.createdAt,
       startAt: m.startAt,
       endAt: m.endAt,

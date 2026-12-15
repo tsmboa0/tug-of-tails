@@ -487,12 +487,27 @@ export class Environment {
   private buildOverlay() {
     const O = this.L.overlay;
     // light beams from the sun
-    el("path", { d: "M1500 500L-200 1100L300 1100Z", fill: "url(#beam)", opacity: 0.16, style: "mix-blend-mode:screen" }, O);
-    el("path", { d: "M1500 500L700 1100L1000 1100Z", fill: "url(#beam)", opacity: 0.12, style: "mix-blend-mode:screen" }, O);
+    this.beams = [
+      el("path", { d: "M1500 500L-200 1100L300 1100Z", fill: "url(#beam)", opacity: 0.16, style: "mix-blend-mode:screen" }, O),
+      el("path", { d: "M1500 500L700 1100L1000 1100Z", fill: "url(#beam)", opacity: 0.12, style: "mix-blend-mode:screen" }, O),
+    ];
     el("rect", { x: 0, y: 0, width: 1920, height: 1080, fill: "url(#vignette)" }, O);
     this.flash = el("rect", { x: 0, y: 0, width: 1920, height: 1080, fill: "#fff8e6", opacity: 0 }, O);
     this.letterTop = el("rect", { x: 0, y: -1, width: 1920, height: 0, fill: "#120a05" }, O);
     this.letterBot = el("rect", { x: 0, y: 1081, width: 1920, height: 0, fill: "#120a05" }, O);
+  }
+
+  private beams: SVGPathElement[] = [];
+  private lite = false;
+
+  /** Cheaper scene for phones: half the crowd, no drifting motes, no blended light beams. */
+  setLite(v: boolean) {
+    if (v === this.lite) return;
+    this.lite = v;
+    const show = (e: SVGElement, on: boolean) => (e.style.display = on ? "" : "none");
+    this.crowd.forEach((m, i) => show(m.g, !v || i % 2 === 0));
+    for (const m of this.motes) show(m.e, !v);
+    for (const b of this.beams) show(b, !v);
   }
 
   splash(x: number) {
@@ -513,7 +528,8 @@ export class Environment {
       set(f.e, { transform: `translate(${f1(f.x)} ${f1(f.y)}) rotate(${f1(a)})` });
     }
     set(this.refFlag, { d: `M960 440L${f1(1010 + Math.sin(t * 4) * 6)} ${f1(452 + Math.sin(t * 3.3) * 5)}L${f1(1004 + Math.sin(t * 5) * 4)} ${f1(474 + Math.sin(t * 4.1) * 4)}L960 470Z` });
-    for (const m of this.crowd) {
+    for (let i = 0; i < this.crowd.length; i += this.lite ? 2 : 1) {
+      const m = this.crowd[i];
       const ch = m.side < 0 ? cheer.L : cheer.R;
       const amp = 1.5 + ch * 16 + cheer.all * 4;
       const sp = 5 + ch * 7;
@@ -539,7 +555,7 @@ export class Environment {
       const k = rp.t / 1.2;
       set(rp.e, { cx: f1(rp.x), rx: f1(20 + k * 120), ry: f1(5 + k * 28), opacity: f1((1 - k) * 0.8) });
     }
-    for (const m of this.motes) {
+    if (!this.lite) for (const m of this.motes) {
       m.y -= m.v * dt;
       if (m.y < 200) m.y = 920;
       const tw = (Math.sin(t * 2 + m.ph) * 0.5 + 0.5) * 0.7;

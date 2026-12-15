@@ -3,15 +3,21 @@ import { AnimatePresence } from "motion/react";
 import type { MatchView } from "@tug/shared";
 import { DevArena } from "./DevArena";
 import { FaceLab } from "./FaceLab";
+import { MusicLab } from "./MusicLab";
 import { Director } from "./game/director";
 import { sfx } from "./game/audio";
+import { music } from "./game/music";
 import { Home } from "./screens/Home";
 import { Draft } from "./screens/Draft";
 import { MatchScreen } from "./screens/Match";
 import { HowItWorks } from "./screens/HowItWorks";
-import { useRoster, sideFor, setSideFor, playerName, setSoundOn, soundOn } from "./lib/store";
+import { RotateGate } from "./components/RotateGate";
+import { SoundButton } from "./components/SoundButton";
+import { layout, needsRotate, useLayout } from "./lib/layout";
+import { useRoster, sideFor, setSideFor, setPicksFor, playerName, soundMode } from "./lib/store";
 import { api } from "./net/api";
 import { StakePanel, useStaking } from "./solana/StakePanel";
+import { useFaucet, WalletButton, WalletPicker } from "./solana/Wallet";
 
 type Route = { name: "home" } | { name: "play" } | { name: "challenge" } | { name: "stake" } | { name: "join"; id: string } | { name: "match"; id: string };
 
@@ -28,23 +34,28 @@ export function App() {
   const dev = new URLSearchParams(location.search).get("dev");
   if (dev === "faces") return <FaceLab />;
   if (dev === "arena") return <DevArena />;
+  if (dev === "music") return <MusicLab />;
   return <Game />;
 }
 
+const isDraft = (r: Route) => r.name === "play" || r.name === "challenge" || r.name === "join" || r.name === "stake";
+
 function Game() {
+  const lay = useLayout();
   const [route, setRoute] = useState<Route>(() => parse(location.pathname));
+  const drafting = isDraft(route);
   const director = useMemo(() => new Director(), []);
   const svgRef = useRef<SVGSVGElement>(null);
-  const roster = useRoster(route.name === "play" || route.name === "challenge" || route.name === "join" || route.name === "stake" ? 30_000 : 0);
+  const roster = useRoster(drafting ? 30_000 : 0);
   const [picks, setPicks] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [how, setHow] = useState(false);
-  const [sound, setSound] = useState(soundOn());
+  const [walletOpen, setWalletOpen] = useState(false);
   const [challenge, setChallenge] = useState<MatchView | null>(null);
+  /** Waiting for an upright phone to be turned before a match is created. */
+  const [gate, setGate] = useState<{ done: (ok: boolean) => void } | null>(null);
   const staking = useStaking();
-  /** Ground line position on portrait screens; higher while the draft sheet covers the bottom. */
-  const frameFrac = useRef(0.8);
 
   const nav = useCallback((path: string) => {
     history.pushState(null, "", path);
@@ -60,6 +71,12 @@ function Game() {
     setToast(s);
     window.setTimeout(() => setToast((t) => (t === s ? null : t)), 3800);
   }, []);
+  useEffect(() => {
+    const f = (e: Event) => showToast(String((e as CustomEvent).detail));
+    window.addEventListener("tot:toast", f);
+    return () => window.removeEventListener("tot:toast", f);
+  }, [showToast]);
+  const { drip } = useFaucet(staking, showToast);
 
   // mount the arena once
   useEffect(() => {
@@ -74,41 +91,63 @@ function Game() {
       else if (e.kind === "cheer") sfx.cheer();
       else if (e.kind === "dive") sfx.dive();
     });
+    music.setEnabled(soundMode() === "on");
+    // browsers keep audio off until the player touches the page
     const unlock = () => sfx.unlock();
-    window.addEventListener("pointerdown", unlock, { once: true });
-    const resize = () => director.engine.setViewport(innerWidth, innerHeight, frameFrac.current);
-    resize();
-    window.addEventListener("resize", resize);
+    const gestures = ["pointerdown", "pointerup", "keydown"] as const;
+    for (const g of gestures) window.addEventListener(g, unlock);
     return () => {
       off();
-      window.removeEventListener("resize", resize);
+      for (const g of gestures) window.removeEventListener(g, unlock);
       director.engine.destroy();
     };
   }, [director]);
 
-  // scene per route
+  // frame the arena for the screen shape
   useEffect(() => {
     const eng = director.engine;
-    const drafting = route.name === "play" || route.name === "challenge" || route.name === "join" || route.name === "stake";
-    frameFrac.current = drafting ? 0.27 : 0.8;
-    eng.setViewport(innerWidth, innerHeight, frameFrac.current);
-    if (route.name === "home") {
-      eng.setCameraHint(null);
-      if (roster.length >= 10) director.setLineup(roster.slice(0, 5), roster.slice(5, 10), "idle");
-      eng.showLabels = true;
-      sfx.crowd(0.25);
-    } else if (route.name === "play" || route.name === "challenge" || route.name === "join" || route.name === "stake") {
-      const portrait = innerWidth / innerHeight < 1.2;
-      eng.setCameraHint(portrait ? { focus: -480, zoom: 1 } : { focus: -150, zoom: 1.2 });
-      const toks = picks.map((id) => roster.find((t) => t.id === id)).filter(Boolean) as typeof roster;
-      director.setLineup(toks, [], "idle");
-      eng.showLabels = true;
-      sfx.crowd(0.18);
-    } else {
-      eng.setCameraHint(null);
+    eng.setViewport(lay.w, lay.h, drafting ? 0.27 : 0.8);
+    eng.setPhone(lay.mode !== "desktop");
+    if (!drafting) return eng.setCameraHint(null);
+    if (lay.mode === "portrait") return eng.setCameraHint({ focus: -480, zoom: 1 });
+    // centre your team in the space the draft panel leaves free
+    const panel = lay.mode === "land" ? 0.56 : Math.min(0.62, 628 / lay.w);
+    const visible = Math.min(1920, (1080 * lay.w) / lay.h);
+    const free = (1920 - visible) / 2 + ((1 - panel) / 2) * visible;
+    const zoom = lay.mode === "land" ? 1.05 : 1.2;
+    eng.setCameraHint({ focus: -524 + (960 - free) / zoom, zoom });
+  }, [director, lay, drafting]);
+
+  // who stands in the arena on each screen
+  useEffect(() => {
+    if (route.name === "match") {
       sfx.crowd(0.45);
+      return; // the match screen takes over
+    }
+    music.play("menu");
+    sfx.crowd(route.name === "home" ? 0.25 : 0.18);
+    if (route.name === "home") {
+      if (roster.length >= 10) director.setLineup(roster.slice(0, 5), roster.slice(5, 10), "idle");
+    } else {
+      director.setLineup(picks.flatMap((id) => roster.find((t) => t.id === id) ?? []), [], "idle");
     }
   }, [route, roster, picks, director]);
+
+  /** Phones: matches only start once the screen is sideways, so nobody misses the first pull. */
+  const ensureLandscape = useCallback(
+    () => new Promise<boolean>((resolve) => (needsRotate(layout.get()) ? setGate({ done: resolve }) : resolve(true))),
+    [],
+  );
+  const closeGate = useCallback(
+    (ok: boolean) => {
+      gate?.done(ok);
+      setGate(null);
+    },
+    [gate],
+  );
+  useEffect(() => {
+    if (gate && !needsRotate(lay)) closeGate(true);
+  }, [gate, lay, closeGate]);
 
   // challenge landing: decide join vs. watch
   useEffect(() => {
@@ -128,13 +167,15 @@ function Game() {
   }, [route, nav, showToast]);
 
   const lock = async (team: string[], name: string, mode: "cpu" | "pvp") => {
+    if (mode === "cpu" && !(await ensureLandscape())) return;
     setBusy(true);
     sfx.lockIn();
     try {
       const { match } = await api.create({ mode, team, name });
       if (!match) throw new Error("Could not create the match");
       setSideFor(match.id, "A");
-      nav(mode === "pvp" ? `/m/${match.id}` : `/m/${match.id}`);
+      setPicksFor(match.id, team);
+      nav(`/m/${match.id}`);
     } catch (e) {
       showToast((e as Error).message);
     } finally {
@@ -143,7 +184,7 @@ function Game() {
   };
 
   const join = async (team: string[], name: string) => {
-    if (!challenge) return;
+    if (!challenge || !(await ensureLandscape())) return;
     setBusy(true);
     sfx.lockIn();
     try {
@@ -176,11 +217,44 @@ function Game() {
     }
   };
 
-  const draftCommon = { roster, picks, setPicks: (p: string[]) => {
-    if (p.length > picks.length) sfx.select();
-    else sfx.unselect();
-    setPicks(p);
-  }, busy, onBack: () => nav("/") };
+  const stake = async (team: string[], name: string) => {
+    if (!staking.connected) return setWalletOpen(true);
+    if (!staking.ready) return void drip();
+    if (!(await ensureLandscape())) return;
+    setBusy(true);
+    try {
+      const id = await staking.play(team, name);
+      if (id) {
+        setSideFor(id, "A");
+        nav(`/m/${id}`);
+      }
+    } catch (e) {
+      showToast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const stakeCta = !staking.enabled ? "Staking is offline" : !staking.connected ? "Connect wallet" : !staking.ready ? "Get devnet SOL" : `Stake ${staking.stakeSol} SOL & pull`;
+
+  const joinInstead = useCallback(() => {
+    if (route.name === "match") nav(`/c/${route.id}`);
+  }, [route, nav]);
+
+  const walletButton = <WalletButton staking={staking} onConnect={() => setWalletOpen(true)} onPlay={route.name === "stake" ? undefined : () => nav("/stake")} onToast={showToast} />;
+  const wide = lay.mode !== "portrait";
+
+  const draftCommon = {
+    roster,
+    picks,
+    setPicks: (p: string[]) => {
+      if (p.length > picks.length) sfx.select();
+      else sfx.unselect();
+      setPicks(p);
+    },
+    busy,
+    onBack: () => nav("/"),
+    headerRight: wide ? walletButton : undefined,
+  };
 
   return (
     <>
@@ -190,7 +264,7 @@ function Game() {
       <div className="ui">
         <AnimatePresence mode="wait">
           {route.name === "home" && (
-            <Home key="home" onPlay={() => nav("/play")} onChallenge={() => nav("/challenge")} onStaked={() => nav("/stake")} onHow={() => setHow(true)} stakingEnabled={staking.enabled} />
+            <Home key="home" onPlay={() => nav("/play")} onChallenge={() => nav("/challenge")} onStaked={() => nav("/stake")} onHow={() => setHow(true)} stakingEnabled={staking.enabled} wallet={wide ? undefined : walletButton} />
           )}
           {route.name === "play" && (
             <Draft
@@ -230,49 +304,36 @@ function Game() {
               {...draftCommon}
               title="Play for SOL"
               subtitle={<>Stake devnet SOL against the house. Your stake goes into an on-chain escrow account, and the winner takes both stakes.</>}
-              cta={staking.ready ? `Stake ${staking.stakeSol} SOL & pull` : "Connect a wallet first"}
+              cta={stakeCta}
               ctaClass="gold"
               extra={<StakePanel staking={staking} onToast={showToast} />}
-              onLock={async (team, name) => {
-                setBusy(true);
-                try {
-                  const id = await staking.play(team, name);
-                  if (id) {
-                    setSideFor(id, "A");
-                    nav(`/m/${id}`);
-                  }
-                } catch (e) {
-                  showToast((e as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
+              onLock={stake}
             />
           )}
           {route.name === "match" && (
-            <MatchScreen key={route.id} id={route.id} director={director} mySide={sideFor(route.id)} onHome={() => nav("/")} onRematch={rematch} onToast={showToast} />
+            <MatchScreen key={route.id} id={route.id} director={director} mySide={sideFor(route.id)} onHome={() => nav("/")} onRematch={rematch} onJoinInstead={joinInstead} onToast={showToast} />
           )}
         </AnimatePresence>
 
-        {
-          <div className="corner left">
-            <button
-              className="iconbtn"
-              aria-label={sound ? "Mute" : "Unmute"}
-              onClick={() => {
-                const v = !sound;
-                setSound(v);
-                setSoundOn(v);
-                sfx.setEnabled(v);
-                if (v) sfx.crowd(0.25);
-              }}
-            >
-              {sound ? "🔊" : "🔇"}
-            </button>
-          </div>
-        }
+        {route.name === "home" && wide && <div className="corner topright">{walletButton}</div>}
+        <div className="corner left">
+          <SoundButton />
+        </div>
         {how && <HowItWorks onClose={() => setHow(false)} programId={staking.programId} />}
-        {toast && <div className="toast">{toast}</div>}
+        {walletOpen && <WalletPicker touch={lay.touch} onClose={() => setWalletOpen(false)} />}
+        <AnimatePresence>
+          {gate && (
+            <RotateGate
+              key="gate"
+              onForce={() => {
+                layout.force(true);
+                closeGate(true);
+              }}
+              onBack={() => closeGate(false)}
+            />
+          )}
+        </AnimatePresence>
+        {toast && <div className="toast" role="status">{toast}</div>}
       </div>
       <div className="grain" />
     </>
