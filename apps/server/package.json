@@ -1,0 +1,25 @@
+{
+  "name": "@tug/server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/main.ts",
+    "start": "tsx --env-file=../../.env src/main.ts",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "dependencies": {
+    "@tug/shared": "workspace:*",
+    "@hono/node-server": "1.14.4",
+    "hono": "4.8.3",
+    "ws": "8.18.3",
+    "@solana/web3.js": "1.98.2",
+    "bs58": "6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.0.10",
+    "@types/ws": "8.18.1",
+    "tsx": "4.20.3",
+    "typescript": "5.8.3"
+  }
+}

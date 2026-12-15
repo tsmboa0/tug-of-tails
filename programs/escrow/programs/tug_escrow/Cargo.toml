@@ -1,0 +1,23 @@
+[package]
+name = "tug_escrow"
+version = "0.1.0"
+description = "Tug of Tails: per-match escrow for staked tug-of-war matches"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "tug_escrow"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build"]
+custom-heap = []
+custom-panic = []
+anchor-debug = []
+
+[dependencies]
+anchor-lang = "0.32.1"

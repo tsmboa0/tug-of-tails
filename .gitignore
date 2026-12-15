@@ -1,0 +1,15 @@
+node_modules
+.env
+.env.*
+!.env.example
+data/
+dist/
+target/
+.anchor/
+*.log
+.DS_Store
+keys/
+programs/escrow/target/*
+!programs/escrow/target/idl/
+.tools/
+apps/web/dist/

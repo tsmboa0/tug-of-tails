@@ -1,0 +1,14 @@
+{
+  "name": "tug-of-tails",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter ./apps/* dev",
+    "dev:web": "pnpm --filter @tug/web dev",
+    "dev:server": "pnpm --filter @tug/server dev",
+    "build": "pnpm --filter @tug/web build",
+    "start": "pnpm --filter @tug/server start",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "packageManager": "pnpm@10.12.4"
+}

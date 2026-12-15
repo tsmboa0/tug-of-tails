@@ -1,0 +1,19 @@
+[toolchain]
+anchor_version = "0.32.1"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.devnet]
+tug_escrow = "4MNurqpQDUaqWzbP9tbz3DgbqBZKGD17GEM4hQBEDCcj"
+
+[programs.localnet]
+tug_escrow = "4MNurqpQDUaqWzbP9tbz3DgbqBZKGD17GEM4hQBEDCcj"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "echo no tests"
