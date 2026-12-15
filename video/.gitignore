@@ -1,0 +1,13 @@
+node_modules
+out/
+public/clips/
+public/audio/
+public/vo/
+vo/
+work/clips/
+work/frames/
+work/stills/
+work/stills2/
+work/*.log
+*.tmp.wav
+__pycache__/

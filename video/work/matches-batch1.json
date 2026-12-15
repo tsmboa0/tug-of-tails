@@ -1,0 +1,210 @@
+[
+ {
+  "id": "RFbW5ieb6X",
+  "winner": "B",
+  "reason": "time",
+  "secs": 60,
+  "leadChanges": 3,
+  "maxGap": 3.5,
+  "final": -0.5,
+  "ticks": 60,
+  "vs": "Degen Dex",
+  "A": [
+   "FARTCOIN",
+   "PYTH",
+   "SOL",
+   "CBBTC",
+   "BONK"
+  ],
+  "B": [
+   "PNUT",
+   "VINE",
+   "PENGU",
+   "BIRB",
+   "TRUMP"
+  ],
+  "score": 9.5
+ },
+ {
+  "id": "zybx5riYvb",
+  "winner": "B",
+  "reason": "time",
+  "secs": 60,
+  "leadChanges": 4,
+  "maxGap": 1.4,
+  "final": -0.5,
+  "ticks": 66,
+  "vs": "Momo",
+  "A": [
+   "PUMP",
+   "RAY",
+   "TRUMP",
+   "CBBTC",
+   "FARTCOIN"
+  ],
+  "B": [
+   "CRCLX",
+   "ZBCN",
+   "FXION",
+   "ZAMA",
+   "GOOGLON"
+  ],
+  "score": 9.4
+ },
+ {
+  "id": "wzhBUoyubq",
+  "winner": "A",
+  "reason": "time",
+  "secs": 60,
+  "leadChanges": 0,
+  "maxGap": 4.7,
+  "final": 4.2,
+  "ticks": 65,
+  "vs": "Steady Stella",
+  "A": [
+   "WIF",
+   "PUMP",
+   "JUP",
+   "SOL",
+   "PYTH"
+  ],
+  "B": [
+   "ENA",
+   "RAY",
+   "RENDER",
+   "CBBTC",
+   "LINK"
+  ],
+  "score": 7.7
+ },
+ {
+  "id": "KqzEpaj8f4",
+  "winner": "B",
+  "reason": "time",
+  "secs": 60,
+  "leadChanges": 1,
+  "maxGap": 5.0,
+  "final": -4.5,
+  "ticks": 58,
+  "vs": "Degen Dex",
+  "A": [
+   "FARTCOIN",
+   "JUP",
+   "PNUT",
+   "CBBTC",
+   "PENGU"
+  ],
+  "B": [
+   "WIF",
+   "USELESS",
+   "BIRB",
+   "ZEREBRO",
+   "ACT"
+  ],
+  "score": 7.0
+ },
+ {
+  "id": "KoUDu65ZDL",
+  "winner": "B",
+  "reason": "time",
+  "secs": 60,
+  "leadChanges": 1,
+  "maxGap": 4.4,
+  "final": -3.6,
+  "ticks": 59,
+  "vs": "Degen Dex",
+  "A": [
+   "FARTCOIN",
+   "RAY",
+   "PNUT",
+   "JTO",
+   "PENGU"
+  ],
+  "B": [
+   "WIF",
+   "ACT",
+   "USELESS",
+   "BIRB",
+   "VINE"
+  ],
+  "score": 6.4
+ },
+ {
+  "id": "wuUZw76Puc",
+  "winner": "B",
+  "reason": "time",
+  "secs": 60,
+  "leadChanges": 1,
+  "maxGap": 4.2,
+  "final": -3.2,
+  "ticks": 55,
+  "vs": "Degen Dex",
+  "A": [
+   "RENDER",
+   "JUP",
+   "RAY",
+   "PNUT",
+   "PENGU"
+  ],
+  "B": [
+   "ACT",
+   "BIRB",
+   "TRUMP",
+   "ZEREBRO",
+   "VINE"
+  ],
+  "score": 6.2
+ },
+ {
+  "id": "NhB2LEyBQK",
+  "winner": "A",
+  "reason": "time",
+  "secs": 60,
+  "leadChanges": 0,
+  "maxGap": 2.4,
+  "final": 0.9,
+  "ticks": 61,
+  "vs": "Contra Cleo",
+  "A": [
+   "JUP",
+   "PNUT",
+   "WIF",
+   "RENDER",
+   "FARTCOIN"
+  ],
+  "B": [
+   "PENGU",
+   "WOO",
+   "ZETA",
+   "ANTX",
+   "JTO"
+  ],
+  "score": 5.4
+ },
+ {
+  "id": "EBmesTZpwS",
+  "winner": "B",
+  "reason": "time",
+  "secs": 60,
+  "leadChanges": 1,
+  "maxGap": 2.8,
+  "final": -1.2,
+  "ticks": 58,
+  "vs": "Degen Dex",
+  "A": [
+   "PYTH",
+   "JTO",
+   "PNUT",
+   "TRUMP",
+   "SOL"
+  ],
+  "B": [
+   "ZEREBRO",
+   "BOME",
+   "PENGU",
+   "ACT",
+   "VINE"
+  ],
+  "score": 4.8
+ }
+]

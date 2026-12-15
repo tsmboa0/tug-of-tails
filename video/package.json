@@ -1,0 +1,21 @@
+{
+  "name": "tug-of-tails-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "vo": "node scripts/vo.mjs",
+    "render": "remotion render src/index.ts Demo out/tug-of-tails-demo.mp4 --crf 18 --color-space bt709",
+    "thumbnail": "remotion still src/index.ts Thumb out/thumbnail.png",
+    "voice": "HF_HUB_OFFLINE=1 python3 scripts/align-vo.py && node scripts/vo.mjs && remotion render src/index.ts Demo out/audio.wav --codec=wav --concurrency 3 --timeout 90000 --log=warn && node scripts/mux.mjs out/tug-of-tails-demo-final.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.550",
+    "@remotion/google-fonts": "^4.0.550",
+    "@types/react": "^19.1.10",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "remotion": "^4.0.550",
+    "typescript": "^5.8.3"
+  }
+}

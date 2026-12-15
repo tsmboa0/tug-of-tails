@@ -143,6 +143,7 @@ export class ArenaEngine {
   }
   private emit(e: EngineEvent) {
     for (const f of this.listeners) f(e);
+    window.dispatchEvent(new CustomEvent("tot:engine", { detail: e })); // lets recordings sync sound to the action
   }
 
   baseX(side: -1 | 1, i: number) {

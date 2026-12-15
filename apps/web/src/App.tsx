@@ -20,12 +20,13 @@ import { api } from "./net/api";
 import { StakePanel, useStaking } from "./solana/StakePanel";
 import { useFaucet, WalletButton, WalletPicker } from "./solana/Wallet";
 
-type Route = { name: "home" } | { name: "play" } | { name: "challenge" } | { name: "stake" } | { name: "join"; id: string } | { name: "match"; id: string; /** from a shared link: whose side to watch from */ side?: "A" | "B" };
+type Route = { name: "home" } | { name: "play" } | { name: "challenge" } | { name: "stake" } | { name: "join"; id: string } | { name: "match"; id: string; /** from a shared link: whose side to watch from */ side?: "A" | "B"; replay?: boolean; asPlayer?: boolean };
 
 function parse(path: string): Route {
   const m = /^\/(m|c)\/([A-Za-z0-9]{6,20})/.exec(path);
-  const side = new URLSearchParams(path.split("?")[1]).get("side");
-  if (m) return m[1] === "m" ? { name: "match", id: m[2], side: side === "A" || side === "B" ? side : undefined } : { name: "join", id: m[2] };
+  const q = new URLSearchParams(path.split("?")[1]);
+  const side = q.get("side");
+  if (m) return m[1] === "m" ? { name: "match", id: m[2], side: side === "A" || side === "B" ? side : undefined, replay: q.has("replay"), asPlayer: q.has("player") } : { name: "join", id: m[2] };
   if (path.startsWith("/play")) return { name: "play" };
   if (path.startsWith("/challenge")) return { name: "challenge" };
   if (path.startsWith("/stake")) return { name: "stake" };
@@ -319,7 +320,7 @@ function Game() {
             />
           )}
           {route.name === "match" && (
-            <MatchScreen key={route.id} id={route.id} director={director} mySide={knowsMatch(route.id) ? sideFor(route.id) : (route.side ?? "A")} spectator={!knowsMatch(route.id)} onHome={() => nav("/")} onPlay={() => nav("/play")} onRematch={rematch} onJoinInstead={joinInstead} onToast={showToast} />
+            <MatchScreen key={route.id + (route.replay ? ":replay" : "")} id={route.id} director={director} mySide={knowsMatch(route.id) ? sideFor(route.id) : (route.side ?? "A")} spectator={!knowsMatch(route.id) && !route.asPlayer} replay={route.replay} onHome={() => nav("/")} onPlay={() => nav("/play")} onRematch={rematch} onJoinInstead={joinInstead} onToast={showToast} />
           )}
         </AnimatePresence>
 

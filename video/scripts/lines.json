@@ -1,0 +1,170 @@
+[
+ {
+  "n": "01",
+  "who": "RICK",
+  "say": "[shouting] They're slipping… they're slipping… INTO THE MUD!",
+  "max": 4.3
+ },
+ {
+  "n": "02",
+  "who": "VAL",
+  "say": "[deadpan] That's what happens when your coins dump.",
+  "max": 2.3
+ },
+ {
+  "n": "03",
+  "who": "RICK",
+  "say": "[excited] Welcome to Tug of Tails! Five geckos a side. Every gecko is a live Solana token, and real CoinGecko prices do the pulling.",
+  "max": 8.0
+ },
+ {
+  "n": "04",
+  "who": "VAL",
+  "say": "Here's how it works.",
+  "max": 1.6
+ },
+ {
+  "n": "05",
+  "who": "VAL",
+  "say": "One. Pick five tokens. Memecoins, blue chips, even tokenized stocks. Each one becomes a gecko, wearing its colours.",
+  "max": 7.9
+ },
+ {
+  "n": "06",
+  "who": "VAL",
+  "say": "Two. For sixty seconds, live prices tick in. Token goes up, its gecko heaves. Token goes down, it slips.",
+  "max": 7.75
+ },
+ {
+  "n": "07",
+  "who": "VAL",
+  "say": "Every gecko is measured against its own usual wiggle. So Bitcoin can beat a memecoin.",
+  "max": 5.3
+ },
+ {
+  "n": "08",
+  "who": "VAL",
+  "say": "Three. Rope on your side at the whistle wins. Drag them into the mud first, and it's a knockout.",
+  "max": 6.2
+ },
+ {
+  "n": "09",
+  "who": "RICK",
+  "say": "[excited] Play the CPU for free, challenge a friend with a link, or put Sol on it!",
+  "max": 4.2
+ },
+ {
+  "n": "10",
+  "who": "RICK",
+  "say": "[excited] Tonight: Sticky Fingers… versus… Degen Dex!",
+  "max": 3.5
+ },
+ {
+  "n": "11",
+  "who": "VAL",
+  "say": "[deadpan] Degen Dex only drafts memecoins. Bold strategy.",
+  "max": 4.2
+ },
+ {
+  "n": "12",
+  "who": "RICK",
+  "say": "[shouting] PULL!",
+  "max": 0.9
+ },
+ {
+  "n": "13",
+  "who": "RICK",
+  "say": "[excited] Fartcoin with the early surge!",
+  "max": 2.0
+ },
+ {
+  "n": "14",
+  "who": "VAL",
+  "say": "Every chip on that tape is a real CoinGecko price tick. That's not animation. That's the market.",
+  "max": 6.3
+ },
+ {
+  "n": "15",
+  "who": "RICK",
+  "say": "[excited] Wiff surges, Degen Dex take the lead! Peanut pulls it straight back!",
+  "max": 4.5
+ },
+ {
+  "n": "16",
+  "who": "VAL",
+  "say": "And Zeh-REH-bro puts Degen Dex back in front.",
+  "max": 3.1
+ },
+ {
+  "n": "17",
+  "who": "RICK",
+  "say": "[tense] Ten seconds left… Degen Dex are hanging on…",
+  "max": 3.6
+ },
+ {
+  "n": "18",
+  "who": "RICK",
+  "say": "[shouting] WIFF DUMPS! VINE DUMPS! Sticky Fingers rip it back!",
+  "max": 4.1
+ },
+ {
+  "n": "19",
+  "who": "RICK",
+  "say": "[shouting] And it's OVER! INTO THE MUD!",
+  "max": 3.0
+ },
+ {
+  "n": "20",
+  "who": "VAL",
+  "say": "Every match keeps its full price log, with a hash, so anyone can check the result.",
+  "max": 5.5
+ },
+ {
+  "n": "21",
+  "who": "RICK",
+  "say": "Want stakes? Connect a wallet, grab free dev-net Sol, and stake.",
+  "max": 4.6
+ },
+ {
+  "n": "22",
+  "who": "VAL",
+  "say": "Both stakes sit in a Solana escrow program. The referee can only pay a player, or refund both.",
+  "max": 6.6
+ },
+ {
+  "n": "23",
+  "who": "VAL",
+  "say": "[deadpan] We lost. The escrow paid the house. Fair's fair.",
+  "max": 3.3
+ },
+ {
+  "n": "24",
+  "who": "VAL",
+  "say": "And the result's fingerprint is written on-chain.",
+  "max": 3.6
+ },
+ {
+  "n": "25",
+  "who": "RICK",
+  "say": "Challenge a friend with a link. Your picks stay secret until they lock in.",
+  "max": 5.2
+ },
+ {
+  "n": "26",
+  "who": "VAL",
+  "say": "[deadpan] And every win becomes a poster.",
+  "max": 2.6
+ },
+ {
+  "n": "27",
+  "who": "RICK",
+  "say": "[shouting] Tug of Tails!",
+  "max": 1.5
+ },
+ {
+  "n": "28",
+  "who": "VAL",
+  "say": "Pick five tokens. The market pulls the rope.",
+  "max": 3.6
+ }
+]

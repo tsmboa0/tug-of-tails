@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { fmtPct, fmtPrice, PERSONAS, type MatchView, type MatchResult, type Side } from "@tug/shared";
 import { MatchSocket, apiUrl } from "../net/api";
+import { ReplaySocket } from "../net/replay";
 import type { Director, CommentaryLine } from "../game/director";
 import { CgBadge, TokenImg } from "../components/bits";
 import { sfx } from "../game/audio";
@@ -21,6 +22,8 @@ export interface MatchProps {
   mySide: Side;
   /** Arrived from a shared link: not one of the two players. */
   spectator: boolean;
+  /** Play a finished match back from its saved price log. */
+  replay?: boolean;
   onHome: () => void;
   onPlay: () => void;
   onRematch: (m: MatchView, sameOpponent: boolean) => void;
@@ -29,7 +32,7 @@ export interface MatchProps {
   onToast: (s: string) => void;
 }
 
-export function MatchScreen({ id, director, mySide, spectator, onHome, onPlay, onRematch, onJoinInstead, onToast }: MatchProps) {
+export function MatchScreen({ id, director, mySide, spectator, replay, onHome, onPlay, onRematch, onJoinInstead, onToast }: MatchProps) {
   const lay = useLayout();
   const [partying, setPartying] = useState(false);
   const [m, setM] = useState<MatchView | null>(null);
@@ -37,7 +40,7 @@ export function MatchScreen({ id, director, mySide, spectator, onHome, onPlay, o
   const [line, setLine] = useState<CommentaryLine | null>(null);
   const [showResult, setShowResult] = useState(false);
   const [flash, setFlash] = useState<Record<string, "up" | "down">>({});
-  const sock = useRef<MatchSocket | null>(null);
+  const sock = useRef<{ close(): void } | null>(null);
   const cur = useRef<MatchView | null>(null);
   const bound = useRef(false);
 
@@ -57,7 +60,8 @@ export function MatchScreen({ id, director, mySide, spectator, onHome, onPlay, o
       clearTimeout(resultTimer);
       resultTimer = window.setTimeout(() => setShowResult(true), CELEBRATE_MS);
     });
-    const s = new MatchSocket(id, (msg) => {
+    const Socket = replay ? ReplaySocket : MatchSocket;
+    const s = new Socket(id, (msg) => {
       if (msg.type === "state") {
         const prevPhase = cur.current?.phase;
         cur.current = msg.match;
@@ -139,7 +143,7 @@ export function MatchScreen({ id, director, mySide, spectator, onHome, onPlay, o
       s.close();
       director.onLine = null;
     };
-  }, [id, director, mySide, onToast]);
+  }, [id, director, mySide, onToast, replay]);
 
   // victory or defeat sting as the party starts, then back to the relaxed loop with the results
   const winner = m?.result?.winner;
