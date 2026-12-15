@@ -1,7 +1,10 @@
 // Verlet rope pinned to the geckos' hands. Sags when slack, goes taut and shivers under tension.
 import { el, g, set } from "./svg";
-import { smoothPath, f1, clamp, noise1, DEG } from "./math";
+import { smoothPath, f1, damp, lerp, noise1, smoothstep, DEG } from "./math";
 import { GROUND } from "./gecko";
+
+const STEP = 1 / 240;
+const GRAVITY = 1100;
 
 export interface PinSpec {
   x: number;
@@ -14,16 +17,20 @@ export class Rope {
   y = new Float64Array(0);
   px = new Float64Array(0);
   py = new Float64Array(0);
+  /** Drawn positions: the simulation, pulled straight where the rope is under load. */
+  dx = new Float64Array(0);
+  dy = new Float64Array(0);
   rest = new Float64Array(0);
-  baseRest = new Float64Array(0);
   pinIdx: number[] = [];
   pinOn: boolean[] = [];
-  centerSeg: [number, number] = [0, 0];
+  private centerPair = 0;
   centerIdx = 0;
   cutAt = -1;
   travel = 0;
   private lastCenterX = 0;
-  tension = 0.5;
+  private taut = 0;
+  private vib = 0;
+  private owed = 0;
 
   private gO: SVGPathElement;
   private gB: SVGPathElement;
@@ -102,10 +109,14 @@ export class Rope {
     this.px = Float64Array.from(xs);
     this.py = Float64Array.from(ys);
     this.rest = Float64Array.from(rests);
-    this.baseRest = Float64Array.from(rests);
+    this.dx = Float64Array.from(xs);
+    this.dy = Float64Array.from(ys);
+    this.owed = 0;
+    this.vib = 0;
+    this.taut = 0;
     this.pinIdx = pinIdx;
     this.pinOn = pins.map(() => true);
-    this.centerSeg = [cs, ce];
+    this.centerPair = centerPair;
     this.centerIdx = Math.round((cs + ce) / 2);
     this.cutAt = -1;
     this.lastCenterX = this.x[this.centerIdx];
@@ -113,10 +124,10 @@ export class Rope {
 
   setPin(k: number, x: number, y: number, on: boolean) {
     if (k >= this.pinIdx.length) return;
+    if (this.pinOn[k] && !on) this.release(k);
     this.pinOn[k] = on;
     if (!on) return;
     const i = this.pinIdx[k];
-    if (i === undefined) return;
     this.x[i] = x;
     this.y[i] = y;
     this.px[i] = x;
@@ -124,48 +135,63 @@ export class Rope {
   }
 
   cut() {
+    this.release(this.centerPair);
     this.cutAt = this.centerIdx;
   }
 
+  /** A price tick just yanked the rope: the taut middle twangs. */
+  pluck(k: number) {
+    this.vib = Math.min(9, this.vib + k * 6);
+  }
+
+  /** Someone lets go: let the physics carry on from where the rope is drawn, so it doesn't jump. */
+  private release(k: number) {
+    for (const j of [k - 1, k]) {
+      const from = this.pinIdx[j];
+      const to = this.pinIdx[j + 1];
+      if (from === undefined || to === undefined) continue;
+      for (let i = from; i <= to; i++) {
+        const ox = this.dx[i] - this.x[i];
+        const oy = this.dy[i] - this.y[i];
+        this.x[i] += ox;
+        this.px[i] += ox;
+        this.y[i] += oy;
+        this.py[i] += oy;
+      }
+    }
+  }
+
+  /** Fixed-size physics steps, so the rope behaves the same on a 30 fps phone and a 120 fps laptop. */
   step(dt: number, tension: number, t: number) {
     if (this.n === 0) return;
-    this.tension = tension;
-    const sub = 2;
-    const h = Math.min(dt, 1 / 30) / sub;
-    const gravity = 1100;
-    // taut center span when tension is high
-    const [cs, ce] = this.centerSeg;
-    const slackK = clamp(1 - tension * 0.85, 0.05, 1);
-    for (let i = cs; i < ce; i++) this.rest[i] = this.baseRest[i] * (1 - (1 - slackK) * 0.0115);
     const pinned = new Uint8Array(this.n);
     this.pinIdx.forEach((idx, k) => {
       if (this.pinOn[k]) pinned[idx] = 1;
     });
-    const shiver = tension > 0.6 ? (tension - 0.6) * 2.2 : 0;
-    for (let s = 0; s < sub; s++) {
+    this.owed = Math.min(this.owed + dt, 1 / 15);
+    while (this.owed >= STEP) {
+      this.owed -= STEP;
       for (let i = 0; i < this.n; i++) {
         if (pinned[i]) continue;
-        const vx = (this.x[i] - this.px[i]) * 0.985;
-        const vy = (this.y[i] - this.py[i]) * 0.985;
+        const vx = (this.x[i] - this.px[i]) * 0.992;
+        const vy = (this.y[i] - this.py[i]) * 0.992;
         this.px[i] = this.x[i];
         this.py[i] = this.y[i];
         this.x[i] += vx;
-        const gk = i > cs && i < ce ? 1 - tension * 0.8 : 1 - tension * 0.4;
-        this.y[i] += vy + gravity * gk * h * h;
-        if (shiver > 0 && i > cs && i < ce) this.y[i] += noise1(t * 40 + i * 0.7) * shiver * 0.35;
+        this.y[i] += vy + GRAVITY * STEP * STEP;
       }
-      for (let it = 0; it < 24; it++) {
+      for (let it = 0; it < 8; it++) {
         for (let i = 0; i < this.n - 1; i++) {
           if (i === this.cutAt) continue;
           const dx = this.x[i + 1] - this.x[i];
           const dy = this.y[i + 1] - this.y[i];
           const d = Math.hypot(dx, dy) || 0.0001;
           const r = this.rest[i];
-          if (d <= r && it > 3) continue; // ropes don't push
-          const diff = (d - r) / d;
+          if (d <= r && it > 2) continue; // ropes don't push
           const pa = pinned[i];
           const pb = pinned[i + 1];
           if (pa && pb) continue;
+          const diff = (d - r) / d;
           const wa = pa ? 0 : pb ? 1 : 0.5;
           const wb = pb ? 0 : pa ? 1 : 0.5;
           this.x[i] += dx * diff * wa;
@@ -177,30 +203,57 @@ export class Rope {
         for (let i = 0; i < this.n; i++) {
           if (!pinned[i] && this.y[i] > floor) {
             this.y[i] = floor;
-            // ground friction
-            this.px[i] = this.px[i] + (this.x[i] - this.px[i]) * 0.35;
+            this.px[i] += (this.x[i] - this.px[i]) * 0.35; // ground friction
           }
         }
       }
     }
+    this.vib = damp(this.vib, 0, 4.5, dt);
+    this.taut = damp(this.taut, smoothstep(0.3, 0.6, tension), 7, dt);
+    this.tighten(t);
     const cx = this.x[this.centerIdx];
     this.travel += cx - this.lastCenterX;
     this.lastCenterX = cx;
+  }
+
+  /**
+   * What gets drawn. Between two gripping hands a rope under load is almost a straight line,
+   * so the simulated shape is pulled onto one as tension rises. Loose ends stay pure physics.
+   */
+  private tighten(t: number) {
+    this.dx.set(this.x);
+    this.dy.set(this.y);
+    const hold = this.taut * 0.95;
+    for (let k = 0; k < this.pinIdx.length - 1; k++) {
+      const from = this.pinIdx[k];
+      const to = this.pinIdx[k + 1];
+      if (!this.pinOn[k] || !this.pinOn[k + 1] || (this.cutAt >= from && this.cutAt < to)) continue;
+      const middle = k === this.centerPair;
+      const sag = middle ? lerp(34, 3.5, this.taut) : lerp(12, 0.6, this.taut);
+      for (let i = from + 1; i < to; i++) {
+        const u = (i - from) / (to - from);
+        const lx = lerp(this.x[from], this.x[to], u);
+        let ly = lerp(this.y[from], this.y[to], u) + 4 * sag * u * (1 - u);
+        if (middle) ly += this.vib * (Math.sin(Math.PI * u) * Math.sin(t * 52) + 0.45 * Math.sin(3 * Math.PI * u) * Math.sin(t * 87));
+        this.dx[i] = lerp(this.x[i], lx, hold);
+        this.dy[i] = lerp(this.y[i], ly, hold);
+      }
+    }
   }
 
   render(t: number) {
     if (this.n === 0) return;
     let d: string;
     if (this.cutAt >= 0) {
-      const a = Array.from({ length: (this.cutAt + 1) * 2 }, (_, k) => (k % 2 ? this.y[k >> 1] : this.x[k >> 1]));
+      const a = Array.from({ length: (this.cutAt + 1) * 2 }, (_, k) => (k % 2 ? this.dy[k >> 1] : this.dx[k >> 1]));
       const bN = this.n - this.cutAt - 1;
-      const b = Array.from({ length: bN * 2 }, (_, k) => (k % 2 ? this.y[this.cutAt + 1 + (k >> 1)] : this.x[this.cutAt + 1 + (k >> 1)]));
+      const b = Array.from({ length: bN * 2 }, (_, k) => (k % 2 ? this.dy[this.cutAt + 1 + (k >> 1)] : this.dx[this.cutAt + 1 + (k >> 1)]));
       d = smoothPath(a, a.length / 2) + smoothPath(b, b.length / 2);
     } else {
       const pts = new Float64Array(this.n * 2);
       for (let i = 0; i < this.n; i++) {
-        pts[i * 2] = this.x[i];
-        pts[i * 2 + 1] = this.y[i];
+        pts[i * 2] = this.dx[i];
+        pts[i * 2 + 1] = this.dy[i];
       }
       d = smoothPath(pts, this.n);
     }
@@ -211,15 +264,15 @@ export class Rope {
     // ground shadow: flatten the rope onto the floor
     let sd = "";
     for (let i = 0; i < this.n; i += 3) {
-      const h = GROUND - this.y[i];
-      sd += `${i === 0 ? "M" : "L"}${f1(this.x[i] + h * 0.25)} ${f1(GROUND + 2 + Math.min(10, h * 0.02))}`;
+      const h = GROUND - this.dy[i];
+      sd += `${i === 0 ? "M" : "L"}${f1(this.dx[i] + h * 0.25)} ${f1(GROUND + 2 + Math.min(10, h * 0.02))}`;
     }
     set(this.shadowPath, { d: sd, opacity: 0.1 });
     // ribbon at the centre
     const c = this.centerIdx;
-    const ax = this.x[c];
-    const ay = this.y[c];
-    const ang = Math.atan2(this.y[c + 1] - this.y[c - 1], this.x[c + 1] - this.x[c - 1]) * DEG;
+    const ax = this.dx[c];
+    const ay = this.dy[c];
+    const ang = Math.atan2(this.dy[c + 1] - this.dy[c - 1], this.dx[c + 1] - this.dx[c - 1]) * DEG;
     const fl = Math.sin(t * 7) * 8 + noise1(t * 3) * 6;
     const fl2 = Math.sin(t * 6.3 + 1) * 8 + noise1(t * 3 + 5) * 6;
     set(this.ribbon, { transform: `translate(${f1(ax)} ${f1(ay)}) rotate(${f1(ang * 0.6)})` });
@@ -228,6 +281,6 @@ export class Rope {
   }
 
   centerX() {
-    return this.n ? this.x[this.centerIdx] : 960;
+    return this.n ? this.dx[this.centerIdx] : 960;
   }
 }

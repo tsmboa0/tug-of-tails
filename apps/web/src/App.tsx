@@ -108,9 +108,9 @@ function Game() {
   // frame the arena for the screen shape
   useEffect(() => {
     const eng = director.engine;
-    // short phones: stand the geckos lower, so the home buttons don't cover them
+    // short phones: stand the geckos lower, clear of the home buttons but above the corner ones
     const short = lay.mode === "portrait" && lay.h < 760;
-    eng.setViewport(lay.w, lay.h, drafting ? 0.27 : short ? 0.92 : 0.8);
+    eng.setViewport(lay.w, lay.h, drafting ? 0.27 : short ? 0.86 : 0.8);
     eng.setPhone(lay.mode !== "desktop");
     if (!drafting) return eng.setCameraHint(null);
     if (lay.mode === "portrait") return eng.setCameraHint({ focus: -480, zoom: 1 });
@@ -247,7 +247,8 @@ function Game() {
   }, [route, nav]);
 
   const walletButton = <WalletButton staking={staking} onConnect={() => setWalletOpen(true)} onPlay={route.name === "stake" ? undefined : () => nav("/stake")} onToast={showToast} />;
-  const wide = lay.mode !== "portrait";
+  // phones are tight on space: the wallet only appears once someone chooses to play for SOL
+  const showWallet = lay.mode === "desktop" || route.name === "stake";
 
   const draftCommon = {
     roster,
@@ -259,7 +260,7 @@ function Game() {
     },
     busy,
     onBack: () => nav("/"),
-    headerRight: wide ? walletButton : undefined,
+    headerRight: showWallet ? walletButton : undefined,
   };
 
   return (
@@ -270,7 +271,7 @@ function Game() {
       <div className="ui">
         <AnimatePresence mode="wait">
           {route.name === "home" && (
-            <Home key="home" onPlay={() => nav("/play")} onChallenge={() => nav("/challenge")} onStaked={() => nav("/stake")} onHow={() => setHow(true)} stakingEnabled={staking.enabled} wallet={wide ? undefined : walletButton} />
+            <Home key="home" onPlay={() => nav("/play")} onChallenge={() => nav("/challenge")} onStaked={() => nav("/stake")} onHow={() => setHow(true)} stakingEnabled={staking.enabled} />
           )}
           {route.name === "play" && (
             <Draft
@@ -321,7 +322,7 @@ function Game() {
           )}
         </AnimatePresence>
 
-        {route.name === "home" && wide && <div className="corner topright">{walletButton}</div>}
+        {route.name === "home" && showWallet && <div className="corner topright">{walletButton}</div>}
         <div className="corner left">
           <SoundButton />
         </div>

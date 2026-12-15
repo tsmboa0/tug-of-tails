@@ -1,10 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Logo, CgBadge, TokenImg } from "../components/bits";
 import { api, apiUrl, type RecentResult } from "../net/api";
 import { rosterNow } from "../lib/store";
 
-export function Home({ onPlay, onChallenge, onStaked, onHow, stakingEnabled, wallet }: { onPlay: () => void; onChallenge: () => void; onStaked: () => void; onHow: () => void; stakingEnabled: boolean; /** Upright phones: the wallet button joins the other buttons. */ wallet?: ReactNode }) {
+export function Home({ onPlay, onChallenge, onStaked, onHow, stakingEnabled }: { onPlay: () => void; onChallenge: () => void; onStaked: () => void; onHow: () => void; stakingEnabled: boolean }) {
   const [recent, setRecent] = useState<RecentResult[]>([]);
   useEffect(() => {
     const load = () => api.recent().then((r) => setRecent(r.recent)).catch(() => {});
@@ -35,7 +35,6 @@ export function Home({ onPlay, onChallenge, onStaked, onHow, stakingEnabled, wal
         </button>
       </motion.div>
       <motion.div className="sub-cta" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }}>
-        {wallet}
         <button className="btn cream small" onClick={onHow}>
           How it works
         </button>

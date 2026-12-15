@@ -250,6 +250,7 @@ export class ArenaEngine {
       s.gk.doHeave(k);
       if (dz > 0.45) this.flashEmotion(s, "beast", 0.7);
       this.ropeSpring.v += -side * 0.32 * k;
+      this.rope.pluck(k);
       this.emit({ kind: "heave", side, strength: k });
       if (k > 0.6) this.addTrauma(0.18 * k);
       for (let i = 0; i < 3; i++) this.fx.sparkle(s.gk.x + side * -6, s.gk.y - 30 * s.gk.s);
@@ -257,6 +258,7 @@ export class ArenaEngine {
       s.gk.doSlip(k);
       this.flashEmotion(s, dz < -0.45 ? "panic" : "worried", 0.6);
       this.ropeSpring.v += side * 0.26 * k;
+      this.rope.pluck(k * 0.7);
       this.emit({ kind: "slip", side, strength: k });
       if (k > 0.6) this.addTrauma(0.14 * k);
     }
