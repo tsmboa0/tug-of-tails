@@ -14,16 +14,18 @@ import { HowItWorks } from "./screens/HowItWorks";
 import { RotateGate } from "./components/RotateGate";
 import { SoundButton } from "./components/SoundButton";
 import { layout, needsRotate, useLayout } from "./lib/layout";
-import { useRoster, sideFor, setSideFor, setPicksFor, playerName, soundMode } from "./lib/store";
+import { BACKUP_LINEUP } from "./lib/backup";
+import { useRoster, knowsMatch, sideFor, setSideFor, setPicksFor, playerName, soundMode } from "./lib/store";
 import { api } from "./net/api";
 import { StakePanel, useStaking } from "./solana/StakePanel";
 import { useFaucet, WalletButton, WalletPicker } from "./solana/Wallet";
 
-type Route = { name: "home" } | { name: "play" } | { name: "challenge" } | { name: "stake" } | { name: "join"; id: string } | { name: "match"; id: string };
+type Route = { name: "home" } | { name: "play" } | { name: "challenge" } | { name: "stake" } | { name: "join"; id: string } | { name: "match"; id: string; /** from a shared link: whose side to watch from */ side?: "A" | "B" };
 
 function parse(path: string): Route {
   const m = /^\/(m|c)\/([A-Za-z0-9]{6,20})/.exec(path);
-  if (m) return m[1] === "m" ? { name: "match", id: m[2] } : { name: "join", id: m[2] };
+  const side = new URLSearchParams(path.split("?")[1]).get("side");
+  if (m) return m[1] === "m" ? { name: "match", id: m[2], side: side === "A" || side === "B" ? side : undefined } : { name: "join", id: m[2] };
   if (path.startsWith("/play")) return { name: "play" };
   if (path.startsWith("/challenge")) return { name: "challenge" };
   if (path.startsWith("/stake")) return { name: "stake" };
@@ -42,7 +44,7 @@ const isDraft = (r: Route) => r.name === "play" || r.name === "challenge" || r.n
 
 function Game() {
   const lay = useLayout();
-  const [route, setRoute] = useState<Route>(() => parse(location.pathname));
+  const [route, setRoute] = useState<Route>(() => parse(location.pathname + location.search));
   const drafting = isDraft(route);
   const director = useMemo(() => new Director(), []);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -62,7 +64,7 @@ function Game() {
     setRoute(parse(path));
   }, []);
   useEffect(() => {
-    const f = () => setRoute(parse(location.pathname));
+    const f = () => setRoute(parse(location.pathname + location.search));
     window.addEventListener("popstate", f);
     return () => window.removeEventListener("popstate", f);
   }, []);
@@ -127,7 +129,9 @@ function Game() {
     music.play("menu");
     sfx.crowd(route.name === "home" ? 0.25 : 0.18);
     if (route.name === "home") {
-      if (roster.length >= 10) director.setLineup(roster.slice(0, 5), roster.slice(5, 10), "idle");
+      // the homepage always has geckos, even before (or without) the live roster
+      const ten = roster.length >= 10 ? roster : BACKUP_LINEUP;
+      director.setLineup(ten.slice(0, 5), ten.slice(5, 10), "idle");
     } else {
       director.setLineup(picks.flatMap((id) => roster.find((t) => t.id === id) ?? []), [], "idle");
     }
@@ -311,7 +315,7 @@ function Game() {
             />
           )}
           {route.name === "match" && (
-            <MatchScreen key={route.id} id={route.id} director={director} mySide={sideFor(route.id)} onHome={() => nav("/")} onRematch={rematch} onJoinInstead={joinInstead} onToast={showToast} />
+            <MatchScreen key={route.id} id={route.id} director={director} mySide={knowsMatch(route.id) ? sideFor(route.id) : (route.side ?? "A")} spectator={!knowsMatch(route.id)} onHome={() => nav("/")} onPlay={() => nav("/play")} onRematch={rematch} onJoinInstead={joinInstead} onToast={showToast} />
           )}
         </AnimatePresence>
 

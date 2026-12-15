@@ -10,11 +10,12 @@ HOST="${TUG_SERVER:?set TUG_SERVER=user@host in .env.deploy}"
 KEY="${TUG_SSH_KEY:-$HOME/.ssh/tell_deploy_ed25519}"
 SSH=(ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes "$HOST")
 PRE='export LC_ALL=C.UTF-8 NVM_DIR=$HOME/.nvm; . $NVM_DIR/nvm.sh; mkdir -p ~/tug/app; cd ~/tug/app'
-remote() { "${SSH[@]}" "$PRE; $1" 2>&1 | grep -v "perl: warning"; }
+remote() { "${SSH[@]}" "$PRE; $1" 2>&1 | { grep -v "perl: warning" || true; }; } # an empty reply is fine
 
 case "${1:-status}" in
   deploy)
     (cd "$ROOT" && pnpm --filter @tug/web build >/dev/null) || { echo "web build failed"; exit 1; }
+    remote "true" # creates ~/tug/app on the first run
     rsync -az --delete --exclude node_modules --exclude '.git' --exclude '.env' --exclude '.env.*' --exclude 'keys/' --exclude 'data/' \
       --exclude 'programs/escrow/target/' --exclude '.tools/' -e "ssh -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes" "$ROOT/" "$HOST:tug/app/"
     # secrets: env + referee key (devnet only), never in git

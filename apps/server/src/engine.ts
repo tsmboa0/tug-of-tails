@@ -36,6 +36,16 @@ const KEEP_DONE_MS = 60 * 60_000;
 const DATA_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../../data");
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const LOG_FILE = path.join(DATA_DIR, "matches.jsonl");
+const ARCHIVE_DIR = path.join(DATA_DIR, "archive");
+fs.mkdirSync(ARCHIVE_DIR, { recursive: true });
+
+/** A finished match on disk: shared links and price logs outlive server restarts. */
+export interface Archived {
+  view: MatchView;
+  log: ReturnType<MatchEngine["logOf"]>;
+  /** Where each coin's logo came from, in case it later leaves the roster. */
+  logos: Record<string, string>;
+}
 
 export interface Match {
   id: string;
@@ -280,7 +290,8 @@ export class MatchEngine {
     };
     this.recent.unshift(recent);
     this.recent.length = Math.min(this.recent.length, 40);
-    fs.appendFile(LOG_FILE, JSON.stringify({ recent, record, resultHash }) + "\n", () => {});
+    fs.appendFile(LOG_FILE, JSON.stringify({ recent, resultHash }) + "\n", () => {});
+    this.archive(m);
     m.onDone?.(m);
   }
 
@@ -307,6 +318,39 @@ export class MatchEngine {
 
   logOf(m: Match) {
     return m.result ? this.record(m, m.result.winner, m.result.reason) : null;
+  }
+
+  /** Save (or update, once a stake settles) a finished match. */
+  archive(m: Match) {
+    if (!m.result) return;
+    const images = getRoster().images;
+    const entry: Archived = { view: this.view(m), log: this.logOf(m), logos: Object.fromEntries(Object.keys(m.tokens).flatMap((id) => (images.has(id) ? [[id, images.get(id)!]] : []))) };
+    this.archived.set(m.id, entry);
+    if (this.archived.size > 200) this.archived.delete(this.archived.keys().next().value!);
+    fs.writeFile(path.join(ARCHIVE_DIR, `${m.id}.json`), JSON.stringify(entry), (e) => e && console.warn("[archive]", e.message));
+  }
+  private archived = new Map<string, Archived>();
+
+  /** A finished match from memory or disk. */
+  finished(id: string): Archived | null {
+    if (!/^[A-Za-z0-9]{10}$/.test(id)) return null;
+    const hit = this.archived.get(id);
+    if (hit) return hit;
+    try {
+      const entry = JSON.parse(fs.readFileSync(path.join(ARCHIVE_DIR, `${id}.json`), "utf8")) as Archived;
+      this.archived.set(id, entry);
+      return entry;
+    } catch {
+      return null;
+    }
+  }
+
+  /** What a visitor sees for this id: the live match, or the saved result. */
+  viewOf(id: string): MatchView | null {
+    const m = this.matches.get(id);
+    if (m) return this.view(m);
+    const old = this.finished(id);
+    return old ? { ...old.view, serverNow: Date.now() } : null;
   }
 
   push(m: Match) {

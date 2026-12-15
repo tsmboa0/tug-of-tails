@@ -50,6 +50,7 @@ export class Environment {
   flash!: SVGRectElement;
   private banners: SVGGElement[] = [];
   private refFlag!: SVGPathElement;
+  private centrePole: SVGElement[] = [];
 
   constructor(private defs: SVGDefsElement, private L: EnvLayers) {
     this.buildDefs();
@@ -276,9 +277,12 @@ export class Environment {
     // bunting poles + strings
     const poles = [-120, 420, 960, 1500, 2040];
     for (const px of poles) {
-      el("rect", { x: px - 5, y: 430, width: 10, height: 250, rx: 4, fill: "#7a4c2a" }, A);
-      el("rect", { x: px - 5, y: 430, width: 3.5, height: 250, rx: 2, fill: "#b07a48", opacity: 0.8 }, A);
-      el("circle", { cx: px, cy: 428, r: 8, fill: "#ffc93c", stroke: "#7a4c2a", "stroke-width": 3 }, A);
+      const post = [
+        el("rect", { x: px - 5, y: 430, width: 10, height: 250, rx: 4, fill: "#7a4c2a" }, A),
+        el("rect", { x: px - 5, y: 430, width: 3.5, height: 250, rx: 2, fill: "#b07a48", opacity: 0.8 }, A),
+        el("circle", { cx: px, cy: 428, r: 8, fill: "#ffc93c", stroke: "#7a4c2a", "stroke-width": 3 }, A),
+      ];
+      if (px === 960) this.centrePole = post;
     }
     // referee flag on the centre pole
     this.refFlag = el("path", { d: "", fill: "#e5484d", stroke: "#7a2a22", "stroke-width": 2 }, A);
@@ -508,6 +512,11 @@ export class Environment {
     this.crowd.forEach((m, i) => show(m.g, !v || i % 2 === 0));
     for (const m of this.motes) show(m.e, !v);
     for (const b of this.beams) show(b, !v);
+  }
+
+  /** Share cards: a clean backdrop without signs or the referee's pole behind the lettering. */
+  clearForCard() {
+    for (const e of [...this.banners, ...this.centrePole, this.refFlag]) e.style.display = "none";
   }
 
   splash(x: number) {

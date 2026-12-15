@@ -3,12 +3,22 @@ import react from "@vitejs/plugin-react";
 
 const API = process.env.TUG_API ?? "http://127.0.0.1:8797";
 
+const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "";
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      // link previews need absolute addresses; Vercel tells us the site's at build time
+      name: "site-url",
+      transformIndexHtml: (html) => html.replaceAll("__SITE__", SITE),
+    },
+  ],
   define: { "process.env": {} },
   server: {
     proxy: {
       "/api": { target: API, changeOrigin: true },
+      "/s/": { target: API },
       "/ws": { target: API.replace("http", "ws"), ws: true },
     },
   },

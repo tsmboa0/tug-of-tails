@@ -5,8 +5,9 @@ module.exports = {
     {
       name: "tug",
       cwd: "./apps/server",
-      script: "node_modules/.bin/tsx",
-      args: "--env-file=../../.env src/main.ts",
+      script: "src/main.ts",
+      interpreter: "node", // pnpm's .bin/tsx is a shell script, which pm2 can't run
+      interpreter_args: "--import tsx --env-file=../../.env",
       env: { NODE_ENV: "production", PORT: "8797", HOST: "127.0.0.1" },
       max_memory_restart: "400M",
       time: true,

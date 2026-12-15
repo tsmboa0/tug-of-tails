@@ -10,6 +10,7 @@ import type { ClientMsg, Mode, ServerMsg } from "@tug/shared";
 import { loadRoster, getRoster, coinImage, PriceFeed } from "./coingecko";
 import { MatchEngine } from "./engine";
 import { escrow } from "./escrow";
+import { shareRoutes } from "./share";
 
 const PORT = Number(process.env.PORT ?? 8797);
 const WEB_DIST = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../web/dist");
@@ -119,16 +120,14 @@ app.post("/api/match/:id/join", async (c) => {
 });
 
 app.get("/api/match/:id", (c) => {
-  const m = engine.matches.get(c.req.param("id"));
-  if (!m) return c.json({ error: "Match not found." }, 404);
-  return c.json({ match: engine.view(m) });
+  const match = engine.viewOf(c.req.param("id"));
+  return match ? c.json({ match }) : c.json({ error: "Match not found." }, 404);
 });
 
 app.get("/api/match/:id/log", (c) => {
-  const m = engine.matches.get(c.req.param("id"));
-  const log = m ? engine.logOf(m) : null;
-  if (!log) return c.json({ error: "No result yet." }, 404);
-  return c.json({ log, resultHash: m!.result!.resultHash });
+  const done = engine.finished(c.req.param("id"));
+  if (!done) return c.json({ error: "No result yet." }, 404);
+  return c.json({ log: done.log, resultHash: done.view.result!.resultHash });
 });
 
 app.get("/api/recent", (c) => c.json({ recent: engine.recent.slice(0, 20) }));
@@ -138,6 +137,8 @@ if (process.env.NODE_ENV !== "production") {
     c.json({ sigma: Object.fromEntries(getRoster().tokens.map((t) => [t.id, t.sigma1m])), history: Object.fromEntries(feed.history) }),
   );
 }
+
+shareRoutes(app, engine);
 
 // escrow routes
 escrow.routes(app, { limited, ipOf });
@@ -170,14 +171,14 @@ wss.on("connection", (ws: WebSocket) => {
       return;
     }
     if (msg.type === "sub" && typeof msg.matchId === "string") {
-      const m = engine.matches.get(msg.matchId);
-      if (!m) return ws.send(JSON.stringify({ type: "error", message: "Match not found" } satisfies ServerMsg));
-      let set = subs.get(m.id);
-      if (!set) subs.set(m.id, (set = new Set()));
+      const match = engine.viewOf(msg.matchId);
+      if (!match) return ws.send(JSON.stringify({ type: "error", message: "Match not found" } satisfies ServerMsg));
+      let set = subs.get(match.id);
+      if (!set) subs.set(match.id, (set = new Set()));
       set.add(ws);
-      mine.add(m.id);
-      ws.send(JSON.stringify({ type: "state", match: engine.view(m) } satisfies ServerMsg));
-      if (m.result) ws.send(JSON.stringify({ type: "result", matchId: m.id, result: m.result, escrow: m.escrow } satisfies ServerMsg));
+      mine.add(match.id);
+      ws.send(JSON.stringify({ type: "state", match } satisfies ServerMsg));
+      if (match.result) ws.send(JSON.stringify({ type: "result", matchId: match.id, result: match.result, escrow: match.escrow } satisfies ServerMsg));
     } else if (msg.type === "ping") {
       ws.send(JSON.stringify({ type: "hello", now: Date.now() } satisfies ServerMsg));
     }

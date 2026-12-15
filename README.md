@@ -7,6 +7,7 @@ Tug of Tails is a 60-second tug-of-war game where every player is a gecko and ev
 - Whoever has the rope on their side at the whistle wins.
 - Drag the other team over the edge first and it's a **KO**: losers go face-first into the mud.
 - Play free, challenge a friend with a link, or stake devnet SOL in an **on-chain escrow**.
+- Share a result on X and the link shows a card drawn for that match: the winner's name and their five geckos, rendered on the server by the same code as the arena.
 - Works on phones too: matches are played sideways, and the game can turn the screen for you if rotation lock is on.
 
 > Built for the CoinGecko × Superteam **Long Tail** hackathon (Consumer Apps track). The whole project was built during the hackathon window: the first commit is from 15 Dec 2026.
@@ -70,7 +71,7 @@ The key never reaches the browser; every call goes through the server. The live 
 - **Hidden picks:** until both teams lock in, the server sends nobody any picks, and the on-chain commitment is salted so it can't be brute-forced.
 - **Trusted:** the referee (our server) reports CoinGecko prices honestly.
 - **Not trusted:** custody. Funds sit in a program-owned PDA and can only reach a player.
-- **Verifiable:** every finished match publishes its canonical log (teams, σ values, baseline and final prices, every tick, formula version) at `/api/match/<id>/log`. The sha256 of that log is the `result_hash` passed to `settle`. Anyone can recompute both the winner and the hash.
+- **Verifiable:** every finished match is saved and publishes its canonical log (teams, σ values, baseline and final prices, every tick, formula version) at `/api/match/<id>/log`. The sha256 of that log is the `result_hash` passed to `settle`. Anyone can recompute both the winner and the hash.
 - **Staked vs CPU:** the house wallet both joins and referees, so this mode is devnet-only and labelled as such. Player-vs-player matches have a neutral referee.
 
 ---

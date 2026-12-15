@@ -19,14 +19,17 @@ export interface MatchProps {
   id: string;
   director: Director;
   mySide: Side;
+  /** Arrived from a shared link: not one of the two players. */
+  spectator: boolean;
   onHome: () => void;
+  onPlay: () => void;
   onRematch: (m: MatchView, sameOpponent: boolean) => void;
   /** Opened someone else's open challenge: send them to the draft instead. */
   onJoinInstead: () => void;
   onToast: (s: string) => void;
 }
 
-export function MatchScreen({ id, director, mySide, onHome, onRematch, onJoinInstead, onToast }: MatchProps) {
+export function MatchScreen({ id, director, mySide, spectator, onHome, onPlay, onRematch, onJoinInstead, onToast }: MatchProps) {
   const lay = useLayout();
   const [partying, setPartying] = useState(false);
   const [m, setM] = useState<MatchView | null>(null);
@@ -146,6 +149,10 @@ export function MatchScreen({ id, director, mySide, onHome, onRematch, onJoinIns
   useEffect(() => {
     if (showResult) music.play("menu");
   }, [showResult]);
+  // draw the share card now, so it's ready the moment X asks for it
+  useEffect(() => {
+    if (winner) new Image().src = apiUrl(`/api/card/${id}.jpg`);
+  }, [winner, id]);
 
   // matches are played sideways on phones; the waiting room stays upright so the link is easy to share
   const inScene = !!m && m.phase !== "lobby" && m.phase !== "void";
@@ -213,7 +220,7 @@ export function MatchScreen({ id, director, mySide, onHome, onRematch, onJoinIns
     );
   }
 
-  if (inScene && needsRotate(lay)) return <RotateGate live={m.phase === "live"} onForce={() => layout.force(true)} onBack={onHome} />;
+  if (inScene && needsRotate(lay)) return <RotateGate scene={m.phase === "live" ? "live" : m.phase === "done" ? "done" : "start"} onForce={() => layout.force(true)} onBack={onHome} />;
 
   return (
     <>
@@ -304,7 +311,7 @@ export function MatchScreen({ id, director, mySide, onHome, onRematch, onJoinIns
       )}
 
       {/* result */}
-      <AnimatePresence>{showResult && m.result && <ResultCard m={m} r={m.result} mySide={mySide} onHome={onHome} onRematch={onRematch} />}</AnimatePresence>
+      <AnimatePresence>{showResult && m.result && <ResultCard m={m} r={m.result} mySide={mySide} spectator={spectator} onHome={onHome} onPlay={onPlay} onRematch={onRematch} />}</AnimatePresence>
 
       {m.phase === "void" && (
         <div className="waiting-wrap">
@@ -372,7 +379,7 @@ function TugMeter({ u }: { u: number }) {
   );
 }
 
-function ResultCard({ m, r, mySide, onHome, onRematch }: { m: MatchView; r: MatchResult; mySide: Side; onHome: () => void; onRematch: (m: MatchView, same: boolean) => void }) {
+function ResultCard({ m, r, mySide, spectator, onHome, onPlay, onRematch }: { m: MatchView; r: MatchResult; mySide: Side; spectator: boolean; onHome: () => void; onPlay: () => void; onRematch: (m: MatchView, same: boolean) => void }) {
   const won = r.winner === mySide;
   const draw = r.winner === "draw";
   const other: Side = mySide === "A" ? "B" : "A";
@@ -381,9 +388,12 @@ function ResultCard({ m, r, mySide, onHome, onRematch }: { m: MatchView; r: Matc
   const mineName = m.teams[mySide]?.name ?? "You";
   const theirName = m.teams[other]?.name ?? "Rival";
   const shareText = useMemo(() => {
-    const s = draw ? `The rope snapped! Draw vs ${theirName} on Tug of Tails 🦎🪢` : won ? `My geckos dragged ${theirName} into the mud${r.reason === "ko" ? ` (KO in ${secs}s)` : ""} on Tug of Tails 🦎🪢` : `${theirName} dragged my geckos into the mud on Tug of Tails 🦎🪢 Rematch incoming.`;
+    const how = r.reason === "ko" ? ` (KO in ${secs}s)` : "";
+    const s = spectator
+      ? draw ? `${mineName} and ${theirName} drew on Tug of Tails 🦎🪢` : `${won ? mineName : theirName} dragged ${won ? theirName : mineName} into the mud${how} on Tug of Tails 🦎🪢`
+      : draw ? `The rope snapped! Draw vs ${theirName} on Tug of Tails 🦎🪢` : won ? `My geckos dragged ${theirName} into the mud${how} on Tug of Tails 🦎🪢` : `${theirName} dragged my geckos into the mud on Tug of Tails 🦎🪢 Rematch incoming.`;
     return encodeURIComponent(s);
-  }, [draw, won, theirName, r.reason, secs]);
+  }, [draw, won, spectator, mineName, theirName, r.reason, secs]);
   const settle = m.escrow?.settleTx;
 
   return (
@@ -426,16 +436,22 @@ function ResultCard({ m, r, mySide, onHome, onRematch }: { m: MatchView; r: Matc
         ))}
       </div>
       <div className="actions">
-        <button className="btn" onClick={() => onRematch(m, true)}>
-          Rematch
-        </button>
-        {m.mode === "cpu" && (
+        {spectator ? (
+          <button className="btn" onClick={onPlay}>
+            Play your own
+          </button>
+        ) : (
+          <button className="btn" onClick={() => onRematch(m, true)}>
+            Rematch
+          </button>
+        )}
+        {m.mode === "cpu" && !spectator && (
           <button className="btn jade" onClick={() => onRematch(m, false)}>
             New opponent
           </button>
         )}
-        <a className="btn sky" href={`https://x.com/intent/post?text=${shareText}&url=${encodeURIComponent(location.origin)}`} target="_blank" rel="noreferrer">
-          Share
+        <a className="btn sky" href={`https://x.com/intent/post?text=${shareText}&url=${encodeURIComponent(`${location.origin}/s/${m.id}`)}`} target="_blank" rel="noreferrer">
+          Share on X
         </a>
         <button className="btn cream" onClick={onHome}>
           Home

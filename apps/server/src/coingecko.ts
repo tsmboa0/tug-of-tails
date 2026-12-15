@@ -46,7 +46,8 @@ const STABLE = /usd|eur|dollar|euro|stable|gold-backed|tether|paxg|xaut/i;
 const WRAPPED = /wrapped|bridged|wormhole|staked|msol|bsol|jupsol|jitosol|binance-peg|portal/i;
 const ALWAYS = ["solana", "coinbase-wrapped-btc"];
 const BLUECHIP = new Set(["solana", "coinbase-wrapped-btc", "jupiter-exchange-solana", "jito-governance-token", "pyth-network", "render-token", "raydium", "helium", "chainlink", "ethena", "wormhole", "orca"]);
-const MAX_ROSTER = 56;
+/** The stream allows 100 coins per API key across all connections, so a local copy must leave room for production. */
+const MAX_ROSTER = Number(process.env.ROSTER_MAX ?? 56);
 
 export interface Roster {
   tokens: TokenMeta[];
@@ -132,10 +133,10 @@ export function getRoster() {
 
 // ------------------------------------------------------------------ images
 const imgCache = new Map<string, { body: ArrayBuffer; type: string; at: number }>();
-export async function coinImage(id: string): Promise<{ body: ArrayBuffer; type: string } | null> {
+export async function coinImage(id: string, knownSrc?: string): Promise<{ body: ArrayBuffer; type: string } | null> {
   const hit = imgCache.get(id);
   if (hit && Date.now() - hit.at < 24 * 3600_000) return hit;
-  const src = roster.images.get(id);
+  const src = roster.images.get(id) ?? knownSrc;
   if (!src) return null;
   const r = await fetch(src, { signal: AbortSignal.timeout(10_000) });
   if (!r.ok) return null;

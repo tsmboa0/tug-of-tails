@@ -1,7 +1,13 @@
 import { motion } from "motion/react";
 
 /** Blocks the match on an upright phone until it's turned sideways (or we turn the page for it). */
-export function RotateGate({ live, onForce, onBack }: { live?: boolean; onForce: () => void; onBack: () => void }) {
+const WHY = {
+  start: "Tug of war needs room. The match starts as soon as you turn.",
+  live: "Your geckos are pulling right now. Turn your phone to see them!",
+  done: "Tug of war needs room. Turn to see how it ended.",
+};
+
+export function RotateGate({ scene = "start", onForce, onBack }: { scene?: keyof typeof WHY; onForce: () => void; onBack: () => void }) {
   return (
     <motion.div className="rotate-gate" role="dialog" aria-modal="true" aria-labelledby="rot-title" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
       <div className="rot-art" aria-hidden>
@@ -32,7 +38,7 @@ export function RotateGate({ live, onForce, onBack }: { live?: boolean; onForce:
         </svg>
       </div>
       <h2 id="rot-title">Turn your phone sideways</h2>
-      <p>{live ? "Your geckos are pulling right now. Turn your phone to see them!" : "Tug of war needs room. The match starts as soon as you turn."}</p>
+      <p>{WHY[scene]}</p>
       <button className="btn gold" onClick={onForce}>
         Rotate it for me
       </button>

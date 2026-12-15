@@ -65,6 +65,40 @@ export function paletteForToken(key: string, imageUrl: string | undefined): Prom
   return p;
 }
 
+/** The most prominent saturated hue in RGBA pixels, or null for grey images. Shared with the server's share cards. */
+export function hueFromPixels(data: ArrayLike<number>): { h: number; s: number } | null {
+  const bins = new Float64Array(36);
+  const hueSum = new Float64Array(36);
+  const satSum = new Float64Array(36);
+  let total = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 200) continue;
+    const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    const d = max - min;
+    total++;
+    if (d < 0.08) continue;
+    const s = d / (1 - Math.abs(2 * l - 1));
+    let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    const w = s * (1 - Math.abs(l - 0.5) * 1.4);
+    if (w <= 0) continue;
+    const bin = Math.floor(h / 10) % 36;
+    bins[bin] += w;
+    hueSum[bin] += h * w;
+    satSum[bin] += s * w;
+  }
+  let best = -1, bw = 0, sumW = 0;
+  for (let i = 0; i < 36; i++) {
+    const w = bins[i] + 0.5 * (bins[(i + 35) % 36] + bins[(i + 1) % 36]);
+    sumW += bins[i];
+    if (w > bw) { bw = w; best = i; }
+  }
+  if (best < 0 || total === 0 || sumW / total < 0.06) return null;
+  return { h: hueSum[best] / bins[best] || best * 10 + 5, s: (satSum[best] / bins[best]) * 100 };
+}
+
 function sampleHue(url: string | undefined): Promise<{ h: number; s: number } | null> {
   if (!url || typeof document === "undefined") return Promise.resolve(null);
   return new Promise((resolve) => {
@@ -82,36 +116,7 @@ function sampleHue(url: string | undefined): Promise<{ h: number; s: number } | 
         if (!ctx) return done(null);
         ctx.drawImage(img, 0, 0, N, N);
         const { data } = ctx.getImageData(0, 0, N, N);
-        const bins = new Float64Array(36);
-        const hueSum = new Float64Array(36);
-        const satSum = new Float64Array(36);
-        let total = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          if (data[i + 3] < 200) continue;
-          const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
-          const max = Math.max(r, g, b), min = Math.min(r, g, b);
-          const l = (max + min) / 2;
-          const d = max - min;
-          total++;
-          if (d < 0.08) continue;
-          const s = d / (1 - Math.abs(2 * l - 1));
-          let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-          h = (h * 60 + 360) % 360;
-          const w = s * (1 - Math.abs(l - 0.5) * 1.4);
-          if (w <= 0) continue;
-          const bin = Math.floor(h / 10) % 36;
-          bins[bin] += w;
-          hueSum[bin] += h * w;
-          satSum[bin] += s * w;
-        }
-        let best = -1, bw = 0, sumW = 0;
-        for (let i = 0; i < 36; i++) {
-          const w = bins[i] + 0.5 * (bins[(i + 35) % 36] + bins[(i + 1) % 36]);
-          sumW += bins[i];
-          if (w > bw) { bw = w; best = i; }
-        }
-        if (best < 0 || total === 0 || sumW / total < 0.06) return done(null);
-        done({ h: hueSum[best] / bins[best] || best * 10 + 5, s: (satSum[best] / bins[best]) * 100 });
+        done(hueFromPixels(data));
       } catch {
         done(null);
       }

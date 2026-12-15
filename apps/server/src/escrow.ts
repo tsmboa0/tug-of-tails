@@ -303,6 +303,7 @@ class Escrow {
       m.escrow.settleTx = sig;
       m.escrow.state = outcome === 2 ? "refunded" : "settled";
       this.engine?.push(m);
+      this.engine?.archive(m);
       if (m.result) this.engine && this.engineSendResult(m);
       console.log(`[escrow] settled ${m.id} outcome=${outcome} ${sig}`);
     } catch (e) {
