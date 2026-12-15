@@ -43,6 +43,8 @@ function Game() {
   const [sound, setSound] = useState(soundOn());
   const [challenge, setChallenge] = useState<MatchView | null>(null);
   const staking = useStaking();
+  /** Ground line position on portrait screens; higher while the draft sheet covers the bottom. */
+  const frameFrac = useRef(0.8);
 
   const nav = useCallback((path: string) => {
     history.pushState(null, "", path);
@@ -74,10 +76,7 @@ function Game() {
     });
     const unlock = () => sfx.unlock();
     window.addEventListener("pointerdown", unlock, { once: true });
-    const resize = () => {
-      const narrow = innerWidth / innerHeight < 1.2;
-      director.engine.setBaseZoom(narrow ? 0.82 : 1);
-    };
+    const resize = () => director.engine.setViewport(innerWidth, innerHeight, frameFrac.current);
     resize();
     window.addEventListener("resize", resize);
     return () => {
@@ -90,14 +89,17 @@ function Game() {
   // scene per route
   useEffect(() => {
     const eng = director.engine;
+    const drafting = route.name === "play" || route.name === "challenge" || route.name === "join" || route.name === "stake";
+    frameFrac.current = drafting ? 0.27 : 0.8;
+    eng.setViewport(innerWidth, innerHeight, frameFrac.current);
     if (route.name === "home") {
       eng.setCameraHint(null);
       if (roster.length >= 10) director.setLineup(roster.slice(0, 5), roster.slice(5, 10), "idle");
       eng.showLabels = true;
       sfx.crowd(0.25);
     } else if (route.name === "play" || route.name === "challenge" || route.name === "join" || route.name === "stake") {
-      const narrow = innerWidth < 900;
-      eng.setCameraHint(narrow ? { focus: -470, zoom: 1.05 } : { focus: -150, zoom: 1.2 });
+      const portrait = innerWidth / innerHeight < 1.2;
+      eng.setCameraHint(portrait ? { focus: -480, zoom: 1 } : { focus: -150, zoom: 1.2 });
       const toks = picks.map((id) => roster.find((t) => t.id === id)).filter(Boolean) as typeof roster;
       director.setLineup(toks, [], "idle");
       eng.showLabels = true;
@@ -252,7 +254,7 @@ function Game() {
           )}
         </AnimatePresence>
 
-        {route.name !== "match" && (
+        {
           <div className="corner left">
             <button
               className="iconbtn"
@@ -268,7 +270,7 @@ function Game() {
               {sound ? "🔊" : "🔇"}
             </button>
           </div>
-        )}
+        }
         {how && <HowItWorks onClose={() => setHow(false)} programId={staking.programId} />}
         {toast && <div className="toast">{toast}</div>}
       </div>

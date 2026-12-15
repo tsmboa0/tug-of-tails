@@ -1218,52 +1218,222 @@ a {
 }
 
 @media (max-width: 900px) {
+  .home {
+    padding-top: 26px;
+  }
+  .home .tagline {
+    font-size: 21px;
+    max-width: 300px;
+  }
+  .home .cta {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .home .btn {
+    font-size: 21px;
+    padding: 11px 26px 13px;
+  }
+  .home .btn.big {
+    font-size: 29px;
+    padding: 13px 44px 17px;
+  }
+  .ticker {
+    display: none;
+  }
+  .corner.left {
+    top: 12px;
+    bottom: auto;
+    left: auto;
+    right: 12px;
+  }
+  .iconbtn {
+    width: 40px;
+    height: 40px;
+  }
   .draft {
     top: auto;
-    height: 62vh;
-    left: 10px;
-    right: 10px;
+    height: 70vh;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
     width: auto;
+  }
+  .draft-head {
+    padding: 10px 14px 8px;
+  }
+  .draft-head h2 {
+    font-size: 24px;
+  }
+  .draft-head p {
+    display: none;
+  }
+  .draft-tools {
+    margin-top: 8px;
+    gap: 6px;
+  }
+  .tab {
+    padding: 5px 9px;
+    font-size: 12.5px;
+  }
+  .search {
+    min-width: 90px;
+    padding: 6px 10px;
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px;
+  }
+  .draft-foot {
+    padding: 9px 12px 11px;
+    gap: 8px;
+  }
+  .bench {
+    gap: 5px;
+  }
+  .bench .slot {
+    width: 38px;
+    height: 38px;
+    font-size: 15px;
+  }
+  .foot-row {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .card .tagline-s {
+    display: none;
+  }
+  .card .name {
+    max-width: 84px;
+  }
+  .foot-row label {
+    font-size: 0;
+  }
+  .name-input {
+    width: 112px;
+    font-size: 14px;
+    padding: 6px 9px;
+  }
+  .btn.small {
+    font-size: 14px;
+    padding: 6px 10px 8px;
+  }
+  .draft-foot .btn:not(.small) {
+    font-size: 19px;
+    padding: 9px 16px 11px;
   }
   .hud-top {
     grid-template-columns: 1fr 1fr;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 8px;
   }
   .clock {
     grid-column: 1 / -1;
     order: -1;
+    gap: 6px;
   }
   .clock .time {
-    font-size: 38px;
+    font-size: 40px;
+    min-width: 120px;
+    padding: 4px 16px 7px;
   }
   .tugmeter {
-    width: 70vw;
+    width: 76vw;
+    height: 22px;
+  }
+  .team-card {
+    padding: 8px 10px;
+    border-radius: 16px;
   }
   .team-card .tname {
-    font-size: 17px;
+    font-size: 15px;
+    gap: 5px;
   }
   .team-card .pull {
-    font-size: 22px;
+    font-size: 20px;
   }
   .mini-row {
-    display: none;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .mini {
+    font-size: 10px;
+    padding: 1px 5px 1px 1px;
+  }
+  .mini img {
+    width: 16px;
+    height: 16px;
+  }
+  .say {
+    font-size: 17px;
+    padding: 7px 14px 9px;
+  }
+  .commentary {
+    bottom: 60px;
+  }
+  .vs-wrap {
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
   .vs-mark {
-    font-size: 70px;
+    font-size: 72px;
+    justify-self: center;
+  }
+  .vs-team .vname {
+    font-size: 27px;
+  }
+  .vs-logos img {
+    width: 42px;
+    height: 42px;
   }
   .count {
-    font-size: 150px;
+    font-size: 170px;
+  }
+  .count.pull,
+  .banner-ko {
+    font-size: 110px;
+  }
+  .result {
+    padding: 14px 12px 14px;
+    max-height: 94vh;
   }
   .result h1 {
-    font-size: 48px;
+    font-size: 46px;
+  }
+  .result .sub {
+    font-size: 14px;
   }
   .breakdown {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .bd-col h3 {
+    font-size: 15px;
+    padding: 6px 8px;
+  }
+  .bd-row {
+    grid-template-columns: 20px 1fr auto;
+    gap: 5px;
+    padding: 5px 6px;
+    font-size: 11px;
+  }
+  .bd-row .px {
+    display: none;
+  }
+  .bd-row .pz {
+    display: none;
+  }
+  .result .actions {
+    gap: 8px;
+  }
+  .result .btn {
+    font-size: 18px;
+    padding: 8px 16px 10px;
   }
   .steps {
     grid-template-columns: 1fr;
-  }
-  .logo {
-    --logo-size: 78px !important;
   }
 }
 

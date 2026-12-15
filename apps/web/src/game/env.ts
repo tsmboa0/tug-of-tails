@@ -68,13 +68,13 @@ export class Environment {
 
   private buildDefs() {
     const d = this.defs;
-    linGrad(d, "sky", 0, 0, 0, 1, [
+    linGrad(d, "sky", 0, -400, 0, 1100, [
       [0, "#5a68e0"],
       [0.28, "#9a8ff0"],
       [0.52, "#f7b0a6"],
       [0.7, "#ffd3a0"],
       [0.86, "#ffe6b2"],
-    ]);
+    ], "userSpaceOnUse");
     radGrad(d, "sunGlow", [
       [0, "#fffbe6", 1],
       [0.1, "#fff1c2", 0.95],
@@ -104,12 +104,12 @@ export class Environment {
       [0, "#a3cf6c"],
       [1, "#6c9f46"],
     ]);
-    linGrad(d, "dirt", 0, 0, 0, 1, [
+    linGrad(d, "dirt", 0, 716, 0, 1216, [
       [0, "#f2cf96"],
       [0.35, "#ebbb7b"],
       [0.7, "#dca064"],
       [1, "#c88a50"],
-    ]);
+    ], "userSpaceOnUse");
     radGrad(d, "mud", [
       [0, "#7a5030"],
       [0.55, "#5b3920"],
@@ -137,7 +137,7 @@ export class Environment {
   }
 
   private buildSky() {
-    el("rect", { x: -600, y: -400, width: 3120, height: 1500, fill: "url(#sky)" }, this.L.sky);
+    el("rect", { x: -1400, y: -3200, width: 4720, height: 4400, fill: "url(#sky)" }, this.L.sky);
   }
 
   private buildSun() {
@@ -162,6 +162,8 @@ export class Environment {
     const r = rng(7);
     const specs = [
       [120, 190, 1.1], [620, 120, 0.8], [1080, 230, 1.25], [1640, 150, 0.95], [-260, 300, 0.7], [1900, 280, 0.85], [820, 330, 0.6],
+      // only visible on tall (portrait) screens
+      [560, -220, 1.1], [1150, -420, 1.3], [760, -700, 0.95], [1080, -980, 1.1],
     ];
     for (const [x, y, s] of specs) {
       const c = g(this.L.clouds);
@@ -363,7 +365,7 @@ export class Environment {
 
   private buildGround() {
     const G = this.L.ground;
-    el("rect", { x: -700, y: 716, width: 3320, height: 500, fill: "url(#dirt)" }, G);
+    el("rect", { x: -1400, y: 716, width: 4720, height: 2600, fill: "url(#dirt)" }, G);
     // back edge shadow under the fence
     el("rect", { x: -700, y: 716, width: 3320, height: 22, fill: "#a86f3d", opacity: 0.35 }, G);
     // sunlit pool

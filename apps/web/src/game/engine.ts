@@ -501,6 +501,30 @@ export class ArenaEngine {
     this.cam.baseZoom = z;
   }
 
+  /**
+   * Frame the scene for the screen shape. Landscape covers the screen; portrait (phones)
+   * shows the middle of the arena in the lower part of the screen with sky above for the UI.
+   * groundFrac = where the ground line sits on screen (0 top … 1 bottom).
+   */
+  setViewport(w: number, h: number, groundFrac = 0.8) {
+    const aspect = w / Math.max(h, 1);
+    if (aspect >= 1.2) {
+      this.svg.setAttribute("viewBox", "0 0 1920 1080");
+      this.svg.setAttribute("preserveAspectRatio", "xMidYMid slice");
+      this.layers.overlay.removeAttribute("transform");
+      this.layers.fg.style.display = "";
+      return;
+    }
+    const W = clamp(1920 * aspect * 1.3, 1040, 1920);
+    const H = W / aspect;
+    const x0 = 960 - W / 2;
+    const y0 = GROUND - groundFrac * H;
+    this.svg.setAttribute("viewBox", `${f1(x0)} ${f1(y0)} ${f1(W)} ${f1(H)}`);
+    this.svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    this.layers.overlay.setAttribute("transform", `translate(${f1(x0)} ${f1(y0)}) scale(${(W / 1920).toFixed(4)} ${(H / 1080).toFixed(4)})`);
+    this.layers.fg.style.display = "none";
+  }
+
   intensityFor(remainingSec: number) {
     this.intensity = 1 - smoothstep(0, 12, remainingSec);
   }
