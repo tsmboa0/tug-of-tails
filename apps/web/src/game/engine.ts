@@ -207,6 +207,7 @@ export class ArenaEngine {
   }
 
   setPhase(p: ArenaPhase) {
+    this.attract = false;
     this.phase = p;
     if (p === "idle") {
       this.ropeTarget = 0;
@@ -230,6 +231,50 @@ export class ArenaEngine {
       this.emit({ kind: "thud" });
     } else if (p === "live") {
       for (const s of this.slots) s.gk.setMode("pull");
+    }
+  }
+
+  private attract = false;
+  private attractT = 0;
+  private nextNudge = 0;
+
+  /**
+   * Homepage: both teams grip the rope in a friendly tug that sways back and forth forever.
+   * It never ends, makes no sounds, and stays clear of the mud.
+   */
+  setAttract(on: boolean) {
+    if (on === this.attract) return;
+    this.setPhase("idle"); // clears any finished match
+    if (!on) return;
+    this.setPhase("live");
+    this.attract = true;
+    this.attractT = Math.random() * 20;
+    this.nextNudge = 1;
+    this.intensity = 0;
+  }
+
+  private driveAttract(dt: number) {
+    const t = (this.attractT += dt);
+    const u = clamp(0.36 * Math.sin(t * 0.4) + 0.14 * Math.sin(t * 1.03 + 1.3) + 0.06 * noise1(t * 0.6), -0.55, 0.55);
+    this.ropeTarget = u;
+    // faces follow the swing: the side gaining ground grins, the other side strains
+    for (const s of this.slots) {
+      const lead = s.side < 0 ? u : -u;
+      s.z = lead * 2.2 + noise1(t * 0.5 + s.index * 3.1 + (s.side < 0 ? 0 : 50)) * 0.6;
+    }
+    // now and then one gecko heaves or slips, so the pull never looks frozen
+    this.nextNudge -= dt;
+    if (this.nextNudge > 0 || !this.slots.length) return;
+    this.nextNudge = 0.6 + Math.random() * 1.1;
+    const s = this.slots[Math.floor(Math.random() * this.slots.length)];
+    const lead = s.side < 0 ? u : -u;
+    if (Math.random() < 0.5 + lead * 0.5) {
+      s.gk.doHeave(0.25 + Math.random() * 0.35);
+      this.ropeSpring.v += -s.side * 0.12;
+      this.rope.pluck(0.3);
+    } else {
+      s.gk.doSlip(0.2 + Math.random() * 0.3);
+      this.ropeSpring.v += s.side * 0.1;
     }
   }
 
@@ -350,6 +395,7 @@ export class ArenaEngine {
     const u = this.ropeSpring.x;
 
     // --- finish choreography
+    if (this.attract && this.phase === "live") this.driveAttract(dt);
     if (this.fin) this.updateFinish(dt);
     this.shift = -u * MAX_SHIFT + this.finishShift;
 

@@ -134,6 +134,7 @@ function Game() {
       // the homepage always has geckos, even before (or without) the live roster
       const ten = roster.length >= 10 ? roster : BACKUP_LINEUP;
       director.setLineup(ten.slice(0, 5), ten.slice(5, 10), "idle");
+      director.engine.setAttract(true); // the geckos hold the rope and tug back and forth
     } else {
       director.setLineup(picks.flatMap((id) => roster.find((t) => t.id === id) ?? []), [], "idle");
     }
