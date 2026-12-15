@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill, Audio, Easing, Img, OffthreadVideo, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { BODY, C, DISPLAY } from "./theme";
 import { DUR, FPS, LINES, MATCH_FROM, START, TOTAL, clipTime, f, shotTime, talking, type ShotId } from "./timeline";
-import { Box, Bug, Callout, Caption, Logo, Outlined, Ring, RuleBadge, Stinger, Tape, inOut, panel, ramp } from "./ui";
+import { Box, Bug, Callout, Caption, KaraokeCaption, Logo, Outlined, Ring, RuleBadge, Stinger, Tape, hasWords, inOut, panel, ramp } from "./ui";
 import data from "./data/match.json";
 
 export { TOTAL };
@@ -438,6 +438,9 @@ const SHOT_VIEW: Record<ShotId, React.FC> = {
   end: End,
 };
 
+/** Karaoke captions (a few words at a time); set KARAOKE=0 when rendering for the full-sentence captions. */
+const KARAOKE = process.env.REMOTION_KARAOKE !== "0";
+
 const STINGERS: ShotId[] = ["howto", "kickoff", "swing", "zerebro", "tenleft", "climax", "stake", "friends", "end"];
 const STING = 24;
 
@@ -594,7 +597,11 @@ export const Demo: React.FC = () => (
     ))}
     {LINES.map((l) => (
       <Sequence key={`cap-${l.n}`} from={l.from} durationInFrames={l.len}>
-        <Caption who={l.who} text={l.text} len={l.len} bottom={CAPTION_BOTTOM[l.shot] ?? 60} right={l.shot === "stake" ? 660 : l.shot === "rule1" ? 560 : 0} />
+        {KARAOKE && l.audio && hasWords(l.n) ? (
+          <KaraokeCaption n={l.n} who={l.who} len={l.len} rate={l.rate} bottom={CAPTION_BOTTOM[l.shot] ?? 60} right={l.shot === "stake" ? 660 : l.shot === "rule1" ? 560 : 0} />
+        ) : (
+          <Caption who={l.who} text={l.text} len={l.len} bottom={CAPTION_BOTTOM[l.shot] ?? 60} right={l.shot === "stake" ? 660 : l.shot === "rule1" ? 560 : 0} />
+        )}
       </Sequence>
     ))}
     <SoundTrack />

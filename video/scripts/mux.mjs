@@ -7,5 +7,5 @@ const pass1 = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", "out/audio.
 const at = pass1.stderr.lastIndexOf("{");
 const m = JSON.parse(pass1.stderr.slice(at, pass1.stderr.indexOf("}", at) + 1));
 const norm = `loudnorm=${target}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,alimiter=limit=0.8:attack=4:release=60:level=false`;
-execFileSync("ffmpeg", ["-v", "error", "-y", "-i", "out/tug-of-tails-demo.mp4", "-i", "out/audio.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", norm, "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-movflags", "+faststart", "-shortest", out], { stdio: "inherit" });
+execFileSync("ffmpeg", ["-v", "error", "-y", "-i", process.env.VIDEO ?? "out/tug-of-tails-demo.mp4", "-i", "out/audio.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", norm, "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-movflags", "+faststart", "-shortest", out], { stdio: "inherit" });
 console.log("wrote", out, `(measured ${m.input_i} LUFS before matching)`);

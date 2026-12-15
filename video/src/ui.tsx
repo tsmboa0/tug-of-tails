@@ -2,6 +2,7 @@ import React from "react";
 import { Easing, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { BODY, C, DISPLAY } from "./theme";
 import data from "./data/match.json";
+import wordData from "./data/words.json";
 
 export const easeOut = Easing.bezier(0.33, 1, 0.68, 1);
 export const inOut = Easing.bezier(0.65, 0, 0.35, 1);
@@ -236,3 +237,69 @@ export const Logo: React.FC<{ size: number }> = ({ size }) => (
     <Word text="TAILS" size={size} shade={C.ember} />
   </div>
 );
+
+// ---------------------------------------------------------------- karaoke captions
+type Word = { w: string; s: number; e: number };
+const WORDS = wordData as Record<string, Word[]>;
+export const hasWords = (n: string) => !!WORDS[n]?.length;
+
+/** A few words at a time, broken where the speaker pauses (commas, full stops) and never past about 5 words. */
+function pagesOf(list: Word[]) {
+  const MAX_WORDS = 5;
+  const MAX_CHARS = 26;
+  const pages: Word[][] = [];
+  let cur: Word[] = [];
+  const width = (ws: Word[]) => ws.reduce((n, w) => n + w.w.length, 0) + Math.max(0, ws.length - 1);
+  for (const wd of list) {
+    const full = cur.length >= MAX_WORDS || width([...cur, wd]) > MAX_CHARS;
+    // a phrase's last word may stretch the page a little rather than sit alone on the next one
+    const closesPhrase = /[.,!?…:;]$/.test(wd.w) && cur.length <= MAX_WORDS && width([...cur, wd]) <= MAX_CHARS + 8;
+    if (cur.length && full && !closesPhrase) {
+      pages.push(cur);
+      cur = [];
+    }
+    cur.push(wd);
+    if (/[.,!?…:;]$/.test(wd.w)) {
+      pages.push(cur);
+      cur = [];
+    }
+  }
+  if (cur.length) pages.push(cur);
+  return pages;
+}
+
+/** Karaoke caption: a few words on screen, the word being spoken lights up. */
+export const KaraokeCaption: React.FC<{ n: string; who: "RICK" | "VAL"; len: number; rate: number; bottom: number; right?: number }> = ({ n, who, len, rate, bottom, right = 0 }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = (frame / fps) * rate; // seconds into the spoken line
+  const pages = pagesOf(WORDS[n]);
+  let pi = 0;
+  for (let i = 0; i < pages.length; i++) if (pages[i][0].s - 0.12 <= t) pi = i;
+  const page = pages[pi];
+  const pageStart = Math.max(0, ((page[0].s - 0.12) / rate) * fps);
+  const pop = spring({ frame: frame - pageStart, fps, config: { damping: 15, stiffness: 260 } });
+  const out = 1 - ramp(frame, len - 7, len, 0, 1, Easing.linear);
+  const tagIn = ramp(frame, 0, 8);
+  return (
+    <div style={{ position: "absolute", left: 0, right, bottom, display: "flex", flexDirection: "column", alignItems: "center", opacity: out }}>
+      <div style={{ fontFamily: DISPLAY, fontSize: 21, letterSpacing: 2, color: C.cream, background: who === "RICK" ? C.ember : C.jadeDeep, border: `3px solid ${C.ink}`, borderRadius: 999, padding: "1px 14px 0", marginBottom: 12, boxShadow: `0 3px 0 ${C.ink}`, opacity: tagIn }}>
+        {who}
+      </div>
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", whiteSpace: "nowrap", transform: `scale(${0.9 + 0.1 * pop})`, opacity: Math.min(1, pop * 1.6) }}>
+        {page.map((wd, i) => {
+          const active = wd.s <= t && (i === page.length - 1 || page[i + 1].s > t);
+          const said = wd.s <= t;
+          const lift = active ? spring({ frame: frame - (wd.s / rate) * fps, fps, config: { damping: 12, stiffness: 300 } }) : 0;
+          return (
+            <span key={i} style={{ margin: "0 11px", display: "inline-block", transform: `translateY(${-6 * lift}px) scale(${1 + 0.1 * lift})`, opacity: said ? 1 : 0.72 }}>
+              <Outlined sw={15}>
+                <span style={{ fontFamily: DISPLAY, fontSize: 70, lineHeight: 1.05, color: active ? C.gold : "#fffaf0" }}>{wd.w}</span>
+              </Outlined>
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
