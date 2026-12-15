@@ -4,6 +4,8 @@
 
 **Public GitHub repository:** https://github.com/tsmboa0/tug-of-tails
 
+**Live link:** https://tug-of-tails.vercel.app
+
 **Demo video (up to 3 min):** _add the YouTube/Loom/X link_
 
 **Project name and one-line pitch**

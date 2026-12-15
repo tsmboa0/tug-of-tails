@@ -2,6 +2,8 @@
 
 **Pick five tokens. The market pulls the rope.**
 
+**▶ Play it: [tug-of-tails.vercel.app](https://tug-of-tails.vercel.app)** (no wallet needed)
+
 Tug of Tails is a 60-second tug-of-war game where every player is a gecko and every gecko is a live Solana token. You draft five tokens, a CPU rival or a friend drafts five, and then **live CoinGecko prices** decide who pulls harder.
 - A gecko whose token ticks up heaves the rope. One whose token dips slips and panics.
 - Whoever has the rope on their side at the whistle wins.
